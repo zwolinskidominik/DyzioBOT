@@ -1,5 +1,7 @@
+const mockFindChannelStats = jest.fn();
+
 jest.mock('../../../src/models/ChannelStats', () => ({
-  ChannelStatsModel: { findOne: jest.fn() },
+  ChannelStatsModel: { findOne: mockFindChannelStats },
 }));
 jest.mock('../../../src/utils/logger', () => ({
   __esModule: true,
@@ -7,7 +9,6 @@ jest.mock('../../../src/utils/logger', () => ({
 }));
 
 import { safeSetChannelName, updateChannelName, updateChannelStats } from '../../../src/utils/channelHelpers';
-import { ChannelStatsModel } from '../../../src/models/ChannelStats';
 import { Collection } from 'discord.js';
 
 /* ── helpers ─────────────────────────────────────────── */
@@ -151,10 +152,22 @@ describe('updateChannelStats', () => {
   });
 
   it('returns early when no channel stats doc', async () => {
-    (ChannelStatsModel.findOne as jest.Mock).mockResolvedValue(null);
+    mockFindChannelStats.mockResolvedValue(null);
     const guild = makeGuild();
     await updateChannelStats(guild);
     // no channels updated
+  });
+
+  it('skips stats updates when the guild config has no channels', async () => {
+    const guild = makeGuild();
+    const save = jest.fn();
+    mockFindChannelStats.mockResolvedValue({ enabled: true, save });
+
+    await updateChannelStats(guild);
+
+    expect(guild.members.fetch).not.toHaveBeenCalled();
+    expect(guild.bans.fetch).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
   });
 
   it('updates user/bot/ban channel names', async () => {
@@ -169,7 +182,7 @@ describe('updateChannelStats', () => {
 
     const guild = makeGuild([userCh, botCh, banCh], members, [{ id: 'b1' }]);
 
-    (ChannelStatsModel.findOne as jest.Mock).mockResolvedValue({
+    mockFindChannelStats.mockResolvedValue({
       guildId: 'g1',
       channels: {
         users: { channelId: 'uch', template: 'Users: {count}' },
