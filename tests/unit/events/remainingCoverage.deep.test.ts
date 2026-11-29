@@ -51,6 +51,10 @@ jest.mock('../../../src/utils/logHelpers', () => ({
   moderatorField: jest.fn((userId: string) => ({ name: 'Moderator:', value: `<@${userId}>`, inline: true })),
 }));
 
+jest.mock('../../../src/i18n/guildLanguage', () => ({
+  getGuildLanguage: jest.fn().mockResolvedValue('pl'),
+}));
+
 const mockGetModerator = jest.fn().mockResolvedValue(null);
 jest.mock('../../../src/utils/auditLogHelpers', () => ({
   getModerator: mockGetModerator,
