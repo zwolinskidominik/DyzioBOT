@@ -1,3 +1,6 @@
+import type { Lang } from '../../i18n';
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { moderationMessages } from '../../i18n/messages/moderation';
 import {
   SlashCommandBuilder,
   PermissionFlagsBits,
@@ -45,16 +48,19 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
   const guildId: string = interaction.guild!.id;
 
   await interaction.deferReply();
+  const lang = await getGuildLanguage(interaction.guildId);
+  const messages = moderationMessages[lang];
 
   try {
     const access = await checkCommandAccess({
       guildId,
       member: interaction.member as GuildMember,
       commandKey: 'warnRemove',
+      lang,
       requiredPermission: PermissionFlagsBits.ModerateMembers,
     });
     if (!access.allowed) {
-      await interaction.editReply({ embeds: [createErrorEmbed(access.reason ?? 'Brak uprawnień.')] });
+      await interaction.editReply({ embeds: [createErrorEmbed(access.reason ?? messages.missingPermissions)] });
       return;
     }
 
@@ -62,6 +68,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
       guildId: guildId,
       userId: targetUserId,
       warningIndex: warningId,
+      lang,
     });
 
     if (!result.ok) {
@@ -79,16 +86,17 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
       warningId,
       targetUserId,
       targetUser.displayAvatarURL(),
-      interaction.guild!.name
+      interaction.guild!.name,
+      lang
     );
 
     await interaction.editReply({ embeds: [successEmbed] });
 
     await sendLog(interaction.client, interaction.guild!.id, 'moderationCommand', {
       title: null,
-      description: `**⚖️ Użyto komendy \`/warn-remove\` wobec <@${targetUserId}>.**`,
+      description: messages.removeWarningLog(targetUserId),
       fields: [
-        { name: 'ID ostrzeżenia', value: String(warningId), inline: true },
+        { name: messages.warningIdLabel, value: String(warningId), inline: true },
         moderatorField(interaction.user.id),
       ],
       authorName: targetUser.tag,
@@ -99,7 +107,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
     logger.error(`Błąd podczas usuwania ostrzeżenia userId=${targetUserId}: ${errorMessage}`);
 
     const catchErrorEmbed = createErrorEmbed(
-      'Wystąpił błąd podczas usuwania ostrzeżenia.'
+      messages.removeWarningError
     );
     
     await interaction.editReply({ embeds: [catchErrorEmbed] });
@@ -110,16 +118,18 @@ function createSuccessEmbed(
   warningId: number,
   userId: string,
   avatarUrl: string | null,
-  guildName: string
+  guildName: string,
+  lang: Lang
 ): EmbedBuilder {
+  const messages = moderationMessages[lang];
   const embed = createBaseEmbed({
     isError: false,
-    description: `Ostrzeżenie o ID: ${warningId} zostało usunięte dla użytkownika <@!${userId}>.`,
+    description: messages.warningRemoved(warningId, userId),
     footerText: guildName,
   });
   
   if (avatarUrl) {
-    embed.setAuthor({ name: 'Ostrzeżenie usunięte', iconURL: avatarUrl });
+    embed.setAuthor({ name: messages.warningRemovedTitle, iconURL: avatarUrl });
   }
   
   return embed;

@@ -1,3 +1,5 @@
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { logMessages } from '../../i18n/messages/logs';
 import { Role, Client, AuditLogEvent } from 'discord.js';
 import { sendLog, moderatorField, roleMention } from '../../utils/logHelpers';
 import { getModerator } from '../../utils/auditLogHelpers';
@@ -9,16 +11,17 @@ export default async function run(
   client: Client
 ): Promise<void> {
   try {
+    const messages = logMessages[await getGuildLanguage(newRole.guild.id)];
     const moderator = await getModerator(newRole.guild, AuditLogEvent.RoleUpdate, newRole.id);
     const modFields = moderator ? [moderatorField(moderator.id)] : [];
 
     if (oldRole.name !== newRole.name) {
       await sendLog(client, newRole.guild.id, 'roleUpdate', {
         title: null,
-        description: `**✏️ Zaktualizowano nazwę roli ${roleMention(newRole.id, newRole.guild.id)}.**`,
+        description: messages.roleRenamed(roleMention(newRole.id, newRole.guild.id)),
         fields: [
-          { name: 'Stara nazwa', value: oldRole.name, inline: true },
-          { name: 'Nowa nazwa', value: newRole.name, inline: true },
+          { name: messages.oldName, value: oldRole.name, inline: true },
+          { name: messages.newName, value: newRole.name, inline: true },
           ...modFields,
         ],
       });
@@ -27,10 +30,10 @@ export default async function run(
     if (oldRole.color !== newRole.color) {
       await sendLog(client, newRole.guild.id, 'roleUpdate', {
         title: null,
-        description: `**✏️ Zaktualizowano kolor roli ${roleMention(newRole.id, newRole.guild.id)}.**`,
+        description: messages.roleColorChanged(roleMention(newRole.id, newRole.guild.id)),
         fields: [
-          { name: 'Stary kolor', value: oldRole.hexColor, inline: true },
-          { name: 'Nowy kolor', value: newRole.hexColor, inline: true },
+          { name: messages.oldColor, value: oldRole.hexColor, inline: true },
+          { name: messages.newColor, value: newRole.hexColor, inline: true },
           ...modFields,
         ],
       });
@@ -39,7 +42,7 @@ export default async function run(
     if (oldRole.permissions.bitfield !== newRole.permissions.bitfield) {
       await sendLog(client, newRole.guild.id, 'roleUpdate', {
         title: null,
-        description: `**✏️ Zaktualizowano uprawnienia roli ${roleMention(newRole.id, newRole.guild.id)}.**`,
+        description: messages.rolePermissionsChanged(roleMention(newRole.id, newRole.guild.id)),
         fields: modFields,
       });
     }
@@ -47,7 +50,7 @@ export default async function run(
     if (oldRole.hoist !== newRole.hoist) {
       await sendLog(client, newRole.guild.id, 'roleUpdate', {
         title: null,
-        description: `**✏️ Zaktualizowano wyświetlanie roli ${roleMention(newRole.id, newRole.guild.id)}.**\n${newRole.hoist ? '**Rola jest teraz wyświetlana osobno.**' : '**Rola nie jest już wyświetlana osobno.**'}`,
+        description: messages.roleDisplayChanged(roleMention(newRole.id, newRole.guild.id), newRole.hoist ? messages.roleDisplayedSeparately : messages.roleNotDisplayedSeparately),
         fields: modFields,
       });
     }
@@ -55,7 +58,7 @@ export default async function run(
     if (oldRole.mentionable !== newRole.mentionable) {
       await sendLog(client, newRole.guild.id, 'roleUpdate', {
         title: null,
-        description: `**✏️ Zaktualizowano możliwość oznaczania roli ${roleMention(newRole.id, newRole.guild.id)}.**\n${newRole.mentionable ? '**Rola może być teraz oznaczana.**' : '**Rola nie może być już oznaczana.**'}`,
+        description: messages.roleMentionabilityChanged(roleMention(newRole.id, newRole.guild.id), newRole.mentionable ? messages.roleMentionable : messages.roleNotMentionable),
         fields: modFields,
       });
     }

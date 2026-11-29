@@ -1,3 +1,5 @@
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { logMessages } from '../../i18n/messages/logs';
 import { GuildChannel, Client, AuditLogEvent, OverwriteType } from 'discord.js';
 import { sendLog, moderatorField } from '../../utils/logHelpers';
 import { getModerator } from '../../utils/auditLogHelpers';
@@ -10,16 +12,17 @@ export default async function run(
 ): Promise<void> {
   try {
     const ctx = { channelId: newChannel.id };
+    const messages = logMessages[await getGuildLanguage(newChannel.guild.id)];
 
     const moderator = await getModerator(newChannel.guild, AuditLogEvent.ChannelUpdate, newChannel.id);
 
     if (oldChannel.name !== newChannel.name) {
       await sendLog(client, newChannel.guild.id, 'channelUpdate', {
         title: null,
-        description: `**✏️ Zaktualizowano nazwę kanału <#${newChannel.id}>.**`,
+        description: messages.channelRenamed(newChannel.id),
         fields: [
-          { name: 'Stara nazwa', value: oldChannel.name, inline: true },
-          { name: 'Nowa nazwa', value: newChannel.name, inline: true },
+          { name: messages.oldName, value: oldChannel.name, inline: true },
+          { name: messages.newName, value: newChannel.name, inline: true },
           ...(moderator ? [moderatorField(moderator.id)] : []),
         ],
       }, ctx);
@@ -29,16 +32,16 @@ export default async function run(
       if (oldChannel.topic !== newChannel.topic) {
         await sendLog(client, newChannel.guild.id, 'channelUpdate', {
           title: null,
-          description: `**✏️ Zaktualizowano temat kanału <#${newChannel.id}>.**`,
+          description: messages.channelTopicChanged(newChannel.id),
           fields: [
             {
-              name: 'Stary temat',
-              value: ((oldChannel.topic as string | null) || '*Brak*') as string,
+              name: messages.oldTopic,
+              value: ((oldChannel.topic as string | null) || messages.noneItalic) as string,
               inline: false,
             },
             {
-              name: 'Nowy temat',
-              value: ((newChannel.topic as string | null) || '*Brak*') as string,
+              name: messages.newTopic,
+              value: ((newChannel.topic as string | null) || messages.noneItalic) as string,
               inline: false,
             },
             ...(moderator ? [moderatorField(moderator.id)] : []),
@@ -74,7 +77,7 @@ export default async function run(
 
       await sendLog(client, newChannel.guild.id, 'channelPermissionUpdate', {
         title: null,
-        description: `**🔐 Aktualizacja uprawnień kanału: <#${newChannel.id}>**\n\n**Permissions:**\n↘️ ${targetMention}\n${permList.length > 0 ? permList.join('\n') : '*Brak uprawnień*'}`,
+        description: messages.channelPermissionsChanged(newChannel.id, targetMention, permList.length > 0 ? permList.join('\n') : messages.noPermissions),
         fields: moderator ? [moderatorField(moderator.id)] : [],
       }, ctx);
     }
@@ -91,7 +94,7 @@ export default async function run(
       
       await sendLog(client, newChannel.guild.id, 'channelPermissionUpdate', {
         title: null,
-        description: `**🔐 Aktualizacja uprawnień kanału: <#${newChannel.id}>**\n\n**Permissions:**\n↘️ ${targetMention}\n❌ **Usunięto wszystkie uprawnienia**`,
+        description: messages.channelPermissionsRemoved(newChannel.id, targetMention),
         fields: moderator ? [moderatorField(moderator.id)] : [],
       }, ctx);
     }
@@ -128,7 +131,7 @@ export default async function run(
 
       await sendLog(client, newChannel.guild.id, 'channelPermissionUpdate', {
         title: null,
-        description: `**🔐 Aktualizacja uprawnień kanału: <#${newChannel.id}>**\n\n**Permissions:**\n↘️ ${targetMention}\n${permList.join('\n')}`,
+        description: messages.channelPermissionsChanged(newChannel.id, targetMention, permList.join('\n')),
         fields: moderator ? [moderatorField(moderator.id)] : [],
       }, ctx);
     }

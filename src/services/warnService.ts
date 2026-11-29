@@ -1,7 +1,9 @@
+import { moderationMessages } from '../i18n/messages/moderation';
+import { DEFAULT_LANG, type Lang } from '../i18n';
 import { Types } from 'mongoose';
 import { WarnModel, WarnDocument } from '../models/Warn';
 import { ServiceResult, ok, fail } from '../types/serviceResult';
-import { formatDurationPl } from '../utils/moderationHelpers';
+import { formatDuration } from '../utils/moderationHelpers';
 import logger from '../utils/logger';
 
 /* ── Types (drabinka ostrzeżeń - konfigurowalna per-serwer przez ModerationConfig) ── */
@@ -29,18 +31,19 @@ export const DEFAULT_WARN_STEPS: WarnStep[] = [
   { action: 'ban', durationMinutes: 0 },
 ];
 
-export function describeWarnStep(step: WarnStep): ResolvedWarnStep {
+export function describeWarnStep(step: WarnStep, lang: Lang = DEFAULT_LANG): ResolvedWarnStep {
+  const messages = moderationMessages[lang];
   switch (step.action) {
     case 'none':
-      return { ...step, durationMs: 0, label: 'Brak dodatkowej kary' };
+      return { ...step, durationMs: 0, label: messages.noAdditionalPunishment };
     case 'mute': {
       const durationMs = Math.max(1, step.durationMinutes) * 60_000;
-      return { ...step, durationMs, label: formatDurationPl(durationMs) };
+      return { ...step, durationMs, label: formatDuration(durationMs, lang) };
     }
     case 'kick':
-      return { ...step, durationMs: 0, label: 'Wyrzucenie z serwera' };
+      return { ...step, durationMs: 0, label: messages.warnKickLabel };
     case 'ban':
-      return { ...step, durationMs: 0, label: 'Permanentny ban' };
+      return { ...step, durationMs: 0, label: messages.warnBanLabel };
   }
 }
 
@@ -97,11 +100,12 @@ export async function addWarn(params: {
   moderatorId: string;
   moderatorTag: string;
   steps: WarnStep[];
+  lang?: Lang;
 }): Promise<ServiceResult<AddWarnData>> {
   const { guildId, userId, reason, moderatorId, moderatorTag, steps } = params;
 
   if (!steps.length) {
-    return fail('INVALID_CONFIG', 'Brak skonfigurowanej kary za ostrzeżenie.');
+    return fail('INVALID_CONFIG', moderationMessages[params.lang ?? DEFAULT_LANG].missingWarningStep);
   }
 
   let record = (await WarnModel.findOne({ userId, guildId })) as WarnDocument | null;
@@ -139,17 +143,19 @@ export async function removeWarn(params: {
   guildId: string;
   userId: string;
   warningIndex: number;
+  lang?: Lang;
 }): Promise<ServiceResult<RemoveWarnData>> {
   const { guildId, userId, warningIndex } = params;
+  const messages = moderationMessages[params.lang ?? DEFAULT_LANG];
 
   const record = (await WarnModel.findOne({ userId, guildId }).exec()) as WarnDocument | null;
 
   if (!record) {
-    return fail('NO_WARNINGS', 'Użytkownik nie posiada żadnych ostrzeżeń.');
+    return fail('NO_WARNINGS', messages.noWarnings);
   }
 
   if (warningIndex < 1 || warningIndex > record.warnings.length) {
-    return fail('INVALID_INDEX', `Nie znaleziono ostrzeżenia o ID: ${warningIndex}.`);
+    return fail('INVALID_INDEX', messages.warningNotFound(warningIndex));
   }
 
   const [removed] = record.warnings.splice(warningIndex - 1, 1);

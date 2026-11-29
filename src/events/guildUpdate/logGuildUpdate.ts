@@ -1,3 +1,5 @@
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { logMessages } from '../../i18n/messages/logs';
 import { Guild, Client, AuditLogEvent } from 'discord.js';
 import { sendLog, moderatorField } from '../../utils/logHelpers';
 import { getModerator } from '../../utils/auditLogHelpers';
@@ -9,16 +11,17 @@ export default async function run(
   client: Client
 ): Promise<void> {
   try {
+    const messages = logMessages[await getGuildLanguage(newGuild.id)];
     const moderator = await getModerator(newGuild, AuditLogEvent.GuildUpdate);
     const modFields = moderator ? [moderatorField(moderator.id)] : [];
 
     if (oldGuild.name !== newGuild.name) {
       await sendLog(client, newGuild.id, 'guildUpdate', {
         title: null,
-        description: `**🏠 Zaktualizowano nazwę serwera.**`,
+        description: messages.guildRenamed,
         fields: [
-          { name: 'Stara nazwa', value: oldGuild.name, inline: true },
-          { name: 'Nowa nazwa', value: newGuild.name, inline: true },
+          { name: messages.oldName, value: oldGuild.name, inline: true },
+          { name: messages.newName, value: newGuild.name, inline: true },
           ...modFields,
         ],
       });
@@ -27,7 +30,7 @@ export default async function run(
     if (oldGuild.icon !== newGuild.icon) {
       await sendLog(client, newGuild.id, 'guildUpdate', {
         title: null,
-        description: `**🏠 Zaktualizowano ikonę serwera.**`,
+        description: messages.guildIconChanged,
         fields: modFields,
         image: newGuild.iconURL({ size: 256 }) || undefined,
       });
@@ -36,20 +39,20 @@ export default async function run(
     if (oldGuild.banner !== newGuild.banner) {
       await sendLog(client, newGuild.id, 'guildUpdate', {
         title: null,
-        description: `**🏠 Zaktualizowano banner serwera.**`,
+        description: messages.guildBannerChanged,
         fields: modFields,
         image: newGuild.bannerURL({ size: 512 }) || undefined,
       });
     }
 
     if (oldGuild.verificationLevel !== newGuild.verificationLevel) {
-      const levels = ['Brak', 'Niski', 'Średni', 'Wysoki', 'Najwyższy'];
+      const levels = [messages.none, messages.low, messages.medium, messages.high, messages.veryHigh];
       await sendLog(client, newGuild.id, 'guildUpdate', {
         title: null,
-        description: `**🏠 Zaktualizowano poziom weryfikacji.**`,
+        description: messages.verificationChanged,
         fields: [
-          { name: 'Stary poziom', value: levels[oldGuild.verificationLevel], inline: true },
-          { name: 'Nowy poziom', value: levels[newGuild.verificationLevel], inline: true },
+          { name: messages.oldLevel, value: levels[oldGuild.verificationLevel], inline: true },
+          { name: messages.newLevel, value: levels[newGuild.verificationLevel], inline: true },
           ...modFields,
         ],
       });
@@ -58,10 +61,10 @@ export default async function run(
     if (oldGuild.systemChannelId !== newGuild.systemChannelId) {
       await sendLog(client, newGuild.id, 'guildUpdate', {
         title: null,
-        description: `**🏠 Zaktualizowano systemowy kanał powiadomień.**`,
+        description: messages.systemChannelChanged,
         fields: [
-          { name: 'Stary kanał', value: oldGuild.systemChannelId ? `<#${oldGuild.systemChannelId}>` : '*Brak*', inline: true },
-          { name: 'Nowy kanał', value: newGuild.systemChannelId ? `<#${newGuild.systemChannelId}>` : '*Brak*', inline: true },
+          { name: messages.oldChannel, value: oldGuild.systemChannelId ? `<#${oldGuild.systemChannelId}>` : messages.noneItalic, inline: true },
+          { name: messages.newChannel, value: newGuild.systemChannelId ? `<#${newGuild.systemChannelId}>` : messages.noneItalic, inline: true },
           ...modFields,
         ],
       });

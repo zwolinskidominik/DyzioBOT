@@ -107,6 +107,7 @@ jest.mock('../../../src/utils/logHelpers', () => ({
 }));
 
 import { mockInteraction, mockGuildMember, mockUser, mockGuild } from '../../helpers/discordMocks';
+import * as guildLanguage from '../../../src/i18n/guildLanguage';
 
 /* ── helpers for embed mocking ──────────────────────────────── */
 function fakeEmbed() {
@@ -142,6 +143,24 @@ beforeEach(() => {
 describe('ban command', () => {
   const loadBan = () => require('../../../src/commands/moderation/ban');
 
+  it('uses the guild language when a ban target is missing', async () => {
+    const language = jest.spyOn(guildLanguage, 'getGuildLanguage').mockResolvedValueOnce('en');
+    try {
+      const { run } = loadBan();
+      const interaction = mockInteraction();
+      interaction.options.getUser = jest.fn().mockReturnValue(mockUser());
+      interaction.options.getString = jest.fn().mockReturnValue('Spam');
+      interaction.guild.members.fetch = jest.fn().mockRejectedValue(new Error('Unknown member'));
+
+      await run({ interaction, client: interaction.client });
+
+      expect(mockCreateModErrorEmbed.mock.results[0].value.setDescription)
+        .toHaveBeenCalledWith('**Could not find the user on this server.**');
+    } finally {
+      language.mockRestore();
+    }
+  });
+
   it('has correct data and options', () => {
     const { data, options } = loadBan();
     expect(data.name).toBe('ban');
@@ -165,7 +184,7 @@ describe('ban command', () => {
     expect(mockGetModFailMessage).toHaveBeenCalled();
     expect(targetMember.ban).toHaveBeenCalledWith({ reason: 'Spam', deleteMessageSeconds: 86400 });
     expect(mockCreateModSuccessEmbed).toHaveBeenCalledWith(
-      'ban', targetUser, interaction.user, expect.anything(), expect.any(String), 'Spam'
+      'ban', targetUser, interaction.user, expect.anything(), expect.any(String), 'Spam', undefined, 'pl'
     );
     expect(interaction.editReply).toHaveBeenCalled();
   });
@@ -265,7 +284,7 @@ describe('kick command', () => {
 
     expect(targetMember.kick).toHaveBeenCalledWith('Spam');
     expect(mockCreateModSuccessEmbed).toHaveBeenCalledWith(
-      'kick', targetUser, interaction.user, expect.anything(), expect.any(String), 'Spam'
+      'kick', targetUser, interaction.user, expect.anything(), expect.any(String), 'Spam', undefined, 'pl'
     );
     expect(interaction.editReply).toHaveBeenCalled();
   });
@@ -389,7 +408,7 @@ describe('mute command', () => {
     expect(interaction.deferReply).toHaveBeenCalled();
     expect(targetMember.timeout).toHaveBeenCalledWith(86400000, 'Spam');
     expect(mockCreateModSuccessEmbed).toHaveBeenCalledWith(
-      'mute', targetUser, interaction.user, expect.anything(), expect.any(String), 'Spam', expect.any(String)
+      'mute', targetUser, interaction.user, expect.anything(), expect.any(String), 'Spam', expect.any(String), 'pl'
     );
     expect(interaction.editReply).toHaveBeenCalled();
   });
@@ -587,7 +606,7 @@ describe('unban command', () => {
     expect(mockFindBannedUser).toHaveBeenCalledWith(guild, 'banned-1');
     expect(guild.bans.remove).toHaveBeenCalledWith('banned-1');
     expect(mockCreateModSuccessEmbed).toHaveBeenCalledWith(
-      'unban', bannedUser, interaction.user, expect.anything(), expect.any(String)
+      'unban', bannedUser, interaction.user, expect.anything(), expect.any(String), undefined, undefined, 'pl'
     );
     expect(interaction.editReply).toHaveBeenCalled();
   });
@@ -666,6 +685,7 @@ describe('warn command', () => {
       moderatorTag: interaction.user.tag,
       // Drabinka kar przekazywana z ModerationConfig (tryb "jedna kara" → jeden stopień).
       steps: expect.any(Array),
+      lang: 'pl',
     });
     expect(targetUser.send).toHaveBeenCalled();
     expect(interaction.editReply).toHaveBeenCalled();
@@ -889,6 +909,7 @@ describe('warnRemove command', () => {
       guildId: interaction.guild.id,
       userId: 'target-1',
       warningIndex: 1,
+      lang: 'pl',
     });
     expect(interaction.editReply).toHaveBeenCalled();
   });

@@ -1,3 +1,5 @@
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { moderationMessages } from '../../i18n/messages/moderation';
 import {
   SlashCommandBuilder,
   PermissionFlagsBits,
@@ -59,11 +61,14 @@ export const options = {
 
 export async function run({ interaction, client }: ICommandOptions): Promise<void> {
   await interaction.deferReply({ ephemeral: true });
+  const lang = await getGuildLanguage(interaction.guildId);
+  const messages = moderationMessages[lang];
 
   const access = await checkCommandAccess({
     guildId: interaction.guildId!,
     member: interaction.member as GuildMember,
     commandKey: 'clear',
+    lang,
     requiredPermission: PermissionFlagsBits.ManageMessages,
   });
   if (!access.allowed) {
@@ -88,7 +93,7 @@ export async function run({ interaction, client }: ICommandOptions): Promise<voi
       embeds: [
         createBaseEmbed({
           isError: true,
-          description: '❌ Tej komendy można użyć tylko na kanale tekstowym.',
+          description: messages.textChannelOnly,
         }),
       ],
     });
@@ -140,8 +145,8 @@ export async function run({ interaction, client }: ICommandOptions): Promise<voi
     }
 
     const description = targetUser
-      ? `🗑️ Usunięto **${totalDeleted}** wiadomości użytkownika <@${targetUser.id}>.`
-      : `🗑️ Usunięto **${totalDeleted}** wiadomości.`;
+      ? messages.clearedUserMessages(totalDeleted, targetUser.id)
+      : messages.clearedMessages(totalDeleted);
 
     const embed = createBaseEmbed({
       description,
@@ -152,10 +157,10 @@ export async function run({ interaction, client }: ICommandOptions): Promise<voi
 
     // Send audit log
     await sendLog(client, interaction.guildId!, 'messageDelete', {
-      title: '🗑️ Masowe usunięcie wiadomości',
+      title: messages.bulkDeleteTitle,
       description: targetUser
-        ? `**Moderator:** <@${interaction.user.id}>\n**Kanał:** <#${channel.id}>\n**Ilość:** ${totalDeleted}\n**Filtr:** wiadomości <@${targetUser.id}>`
-        : `**Moderator:** <@${interaction.user.id}>\n**Kanał:** <#${channel.id}>\n**Ilość:** ${totalDeleted}`,
+        ? messages.bulkDeleteFiltered(interaction.user.id, channel.id, totalDeleted, targetUser.id)
+        : messages.bulkDelete(interaction.user.id, channel.id, totalDeleted),
     });
 
     if (config.clear.log) {
@@ -181,7 +186,7 @@ export async function run({ interaction, client }: ICommandOptions): Promise<voi
       embeds: [
         createBaseEmbed({
           isError: true,
-          description: '❌ Wystąpił błąd podczas usuwania wiadomości.',
+          description: messages.clearError,
         }),
       ],
     });

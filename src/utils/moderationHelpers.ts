@@ -1,3 +1,5 @@
+import { moderationMessages } from '../i18n/messages/moderation';
+import { DEFAULT_LANG, pluralEn, type Lang } from '../i18n';
 import { EmbedBuilder, GuildMember, Guild, User, PermissionFlagsBits } from 'discord.js';
 import { createBaseEmbed } from '../utils/embedHelpers';
 import logger from '../utils/logger';
@@ -64,29 +66,38 @@ const ACTION_LABELS: Record<ModAction, string> = {
   warn: 'ostrzec',
 };
 
-const FAIL_MESSAGES: Record<RoleCheckFailReason, (verb: string) => string> = {
-  MISSING_PARAM: () => 'Wystąpił błąd podczas sprawdzania uprawnień.',
-  TARGET_IS_OWNER: (v) => `Nie możesz ${v} właściciela serwera.`,
-  SELF_ACTION: (v) => `Nie możesz ${v} samego siebie.`,
-  TARGET_NOT_LOWER_THAN_REQUESTER: (v) => `Nie możesz ${v} użytkownika z wyższą lub równą rolą.`,
-  TARGET_NOT_LOWER_THAN_BOT: (v) => `Moja rola jest za niska, aby ${v} tego użytkownika.`,
-  TARGET_HAS_ADMIN: () => 'Nie można wyciszyć użytkownika z uprawnieniem Administratora - to twarde ograniczenie Discorda, niezależne od hierarchii ról.',
+const ACTION_LABELS_EN: Record<ModAction, string> = {
+  ban: 'ban',
+  kick: 'kick',
+  mute: 'time out',
+  unban: 'unban',
+  warn: 'warn',
 };
 
 export function getModFailMessage(
   targetMember: GuildMember,
   requestMember: GuildMember,
   botMember: GuildMember | null,
-  action: ModAction
+  action: ModAction,
+  lang: Lang = DEFAULT_LANG
 ): string | null {
-  if (!botMember) return FAIL_MESSAGES.MISSING_PARAM(ACTION_LABELS[action]);
+  const messages = moderationMessages[lang];
+  if (!botMember) return messages.permissionCheckError;
   // Tylko /mute korzysta wyłącznie z timeoutu - blokujemy z góry, bo bez niego komenda nic nie robi.
   // /warn ma timeout jako efekt uboczny drabinki kar, więc samo ostrzeżenie i tak ma sens zapisać
   // (patrz warn.ts - tam błąd nałożenia timeoutu jest łapany osobno i widoczny w odpowiedzi/logu).
   const requiresTimeout = action === 'mute';
   const result = canModerate(targetMember, requestMember, botMember, requiresTimeout);
   if (result.allowed) return null;
-  return FAIL_MESSAGES[result.reason!](ACTION_LABELS[action]);
+  const verb = (lang === 'en' ? ACTION_LABELS_EN : ACTION_LABELS)[action];
+  switch (result.reason) {
+    case 'TARGET_IS_OWNER': return messages.targetIsOwner(verb);
+    case 'SELF_ACTION': return messages.targetIsSelf(verb);
+    case 'TARGET_NOT_LOWER_THAN_REQUESTER': return messages.targetRoleTooHigh(verb);
+    case 'TARGET_NOT_LOWER_THAN_BOT': return messages.botRoleTooLow(verb);
+    case 'TARGET_HAS_ADMIN': return messages.adminTimeoutDenied;
+    default: return messages.permissionCheckError;
+  }
 }
 
 export interface TimeoutAttemptResult {
@@ -140,16 +151,18 @@ export function createModSuccessEmbed(
   guildIcon: string | null | undefined,
   guildName: string,
   reason?: string,
-  duration?: string
+  duration?: string,
+  lang: Lang = DEFAULT_LANG
 ): EmbedBuilder {
+  const messages = moderationMessages[lang];
   const actionDescriptions: Record<ModAction, string> = {
-    ban: `### Zbanowano użytkownika <@!${target.id}>`,
-    kick: `### Wyrzucono użytkownika <@!${target.id}>`,
+    ban: messages.banSuccess(target.id),
+    kick: messages.kickSuccess(target.id),
     mute: duration
-      ? `**<@!${target.id}> został wyciszony na okres ${duration}**`
-      : `**<@!${target.id}> został wyciszony**`,
-    unban: `### Odbanowano użytkownika <@!${target.id}>`,
-    warn: `### Ostrzeżono użytkownika <@!${target.id}>`,
+      ? messages.muteSuccessWithDuration(target.id, duration)
+      : messages.muteSuccess(target.id),
+    unban: messages.unbanSuccess(target.id),
+    warn: messages.warnSuccess(target.id),
   };
 
   const embed = createBaseEmbed({
@@ -161,9 +174,9 @@ export function createModSuccessEmbed(
   });
 
   embed.addFields({ name: 'Moderator', value: `<@!${moderator.id}>`, inline: true });
-  if (reason && action !== 'unban') embed.addFields({ name: 'Powód', value: reason, inline: true });
+  if (reason && action !== 'unban') embed.addFields({ name: messages.reasonLabel, value: reason, inline: true });
   if (duration && action === 'mute')
-    embed.addFields({ name: 'Czas', value: duration, inline: true });
+    embed.addFields({ name: messages.timeLabel, value: duration, inline: true });
   return embed;
 }
 
@@ -194,6 +207,16 @@ export function formatDurationPl(durationMs: number): string {
 
   const totalDays = Math.round(totalHours / 24);
   return `${totalDays} ${pluralPl(totalDays, 'dzień', 'dni', 'dni')}`;
+}
+
+export function formatDuration(durationMs: number, lang: Lang): string {
+  if (lang === 'pl') return formatDurationPl(durationMs);
+  const minutes = Math.max(1, Math.round(durationMs / 60_000));
+  if (minutes < 60) return `${minutes} ${pluralEn(minutes, 'minute', 'minutes')}`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} ${pluralEn(hours, 'hour', 'hours')}`;
+  const days = Math.round(hours / 24);
+  return `${days} ${pluralEn(days, 'day', 'days')}`;
 }
 
 export async function findBannedUser(guild: Guild, userId: string): Promise<User | null> {

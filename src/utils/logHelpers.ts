@@ -3,6 +3,8 @@ import { LogConfigurationModel } from '../models/LogConfiguration';
 import { LogEventType, LOG_EVENT_CONFIGS } from '../interfaces/LogEvent';
 import { notifySystemChannel } from './systemNotify';
 import logger from './logger';
+import { getGuildLanguage } from '../i18n/guildLanguage';
+import { logMessages } from '../i18n/messages/logs';
 
 /** Lean (plain-object) representation of a LogConfiguration document. */
 interface LeanLogConfiguration {
@@ -128,10 +130,11 @@ export async function sendLog(
 
     const channel = guild.channels.cache.get(channelId) as TextChannel | undefined;
     if (!channel?.send) {
+      const messages = logMessages[await getGuildLanguage(guildId)];
       await notifySystemChannel(client, {
         guildId,
         kind: 'missing_channel',
-        message: `Nie mogę wysłać logu (**${eventType}**) - kanał <#${channelId}> nie istnieje lub bot nie ma do niego dostępu. Sprawdź konfigurację w module Logi.`,
+        message: messages.cannotSendLog(eventType, channelId),
       });
       return;
     }
@@ -143,10 +146,11 @@ export async function sendLog(
 
     const errorCode = (error as { code?: number })?.code;
     if (channelId && (errorCode === 50013 || errorCode === 50001)) {
+      const messages = logMessages[await getGuildLanguage(guildId)];
       await notifySystemChannel(client, {
         guildId,
         kind: 'missing_permissions',
-        message: `Brak uprawnień do wysłania logu (**${eventType}**) na kanale <#${channelId}>. Sprawdź uprawnienia bota (Wyślij wiadomości / Osadzaj linki).`,
+        message: messages.logPermissionsMissing(eventType, channelId),
       });
     }
   }

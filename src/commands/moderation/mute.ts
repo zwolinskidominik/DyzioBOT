@@ -1,3 +1,6 @@
+import { DEFAULT_LANG } from '../../i18n';
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { moderationMessages } from '../../i18n/messages/moderation';
 import {
   SlashCommandBuilder,
   PermissionFlagsBits,
@@ -49,13 +52,18 @@ export const options = {
 export async function run({ interaction }: ICommandOptions): Promise<void> {
   const guild: Guild = interaction.guild!;
   const errorEmbed = createModErrorEmbed('', guild.name);
+  let lang = DEFAULT_LANG;
+  let messages = moderationMessages[lang];
   try {
     await interaction.deferReply();
+    lang = await getGuildLanguage(interaction.guildId);
+    messages = moderationMessages[lang];
 
     const access = await checkCommandAccess({
       guildId: guild.id,
       member: interaction.member as GuildMember,
       commandKey: 'mute',
+      lang,
       requiredPermission: PermissionFlagsBits.MuteMembers,
     });
     if (!access.allowed) {
@@ -67,7 +75,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
     const targetUser = interaction.options.getUser('user');
     if (!targetUser) {
       await interaction.editReply({
-        embeds: [errorEmbed.setDescription('**Nie znaleziono użytkownika.**')],
+        embeds: [errorEmbed.setDescription(messages.userNotFound)],
       });
       return;
     }
@@ -75,7 +83,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
     const duration = interaction.options.getString('duration');
     if (!duration) {
       await interaction.editReply({
-        embeds: [errorEmbed.setDescription('**Nie podano czasu wyciszenia.**')],
+        embeds: [errorEmbed.setDescription(messages.muteDurationRequired)],
       });
       return;
     }
@@ -83,7 +91,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
     const reason = interaction.options.getString('reason');
     if (!reason) {
       await interaction.editReply({
-        embeds: [errorEmbed.setDescription('**Nie podano powodu.**')],
+        embeds: [errorEmbed.setDescription(messages.reasonRequiredBold)],
       });
       return;
     }
@@ -94,7 +102,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
     } catch (error) {
       await interaction.editReply({
         embeds: [
-          errorEmbed.setDescription('**Taki użytkownik nie istnieje na tym serwerze.**'),
+          errorEmbed.setDescription(messages.muteMemberNotFound),
         ],
       });
       return;
@@ -103,7 +111,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
     const msDuration = parseDuration(duration);
     if (!msDuration) {
       await interaction.editReply({
-        content: 'Podaj prawidłową wartość czasu trwania wyciszenia (5 sekund - 28 dni).',
+        content: messages.invalidMuteDuration,
       });
       return;
     }
@@ -111,13 +119,13 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
     if (!guild.members.me) {
       await interaction.editReply({
         embeds: [
-          errorEmbed.setDescription('**Wystąpił błąd podczas sprawdzania uprawnień bota.**'),
+          errorEmbed.setDescription(messages.botPermissionError),
         ],
       });
       return;
     }
 
-    const failMessage = getModFailMessage(targetMember, interaction.member as GuildMember, guild.members.me, 'mute');
+    const failMessage = getModFailMessage(targetMember, interaction.member as GuildMember, guild.members.me, 'mute', lang);
     if (failMessage) {
       await interaction.editReply({
         embeds: [errorEmbed.setDescription(`**${failMessage}**`)],
@@ -132,12 +140,12 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
       try {
         await targetUser.send({
           embeds: [createBaseEmbed({
-            title: '🔇 Zostałeś wyciszony',
+            title: messages.mutedDm,
             description:
-              `**Serwer:** ${guild.name}\n` +
-              `**Czas trwania:** ${prettyDurationFixed}\n` +
-              `**Powód:** ${reason}\n` +
-              `**Moderator:** <@${interaction.user.id}>`,
+              messages.dmServer(guild.name) +
+              messages.dmDuration(prettyDurationFixed) +
+              messages.dmReason(reason) +
+              messages.dmModerator(interaction.user.id),
             color: COLORS.WARN,
           })],
         });
@@ -164,9 +172,9 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
 
     let description = '';
     if (wasMuted) {
-      description = `**Czas wyciszenia ${targetMember} został zaktualizowany: ${prettyDurationFixed}**`;
+      description = messages.muteUpdated(String(targetMember), prettyDurationFixed);
     } else {
-      description = `**${targetMember} został/a wyciszony/a na okres ${prettyDurationFixed}**`;
+      description = messages.muteApplied(String(targetMember), prettyDurationFixed);
     }
 
     const successEmbed = createModSuccessEmbed(
@@ -176,7 +184,8 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
       interaction.guild!.iconURL(),
       interaction.guild!.name,
       reason,
-      prettyDurationFixed
+      prettyDurationFixed,
+      lang
     );
 
     successEmbed.setDescription(description);
@@ -187,7 +196,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
     await interaction.editReply({
       embeds: [
         errorEmbed.setDescription(
-          '**Wystąpił błąd podczas wysyłania użytkownika na przerwę.**'
+          messages.muteError
         ),
       ],
     });

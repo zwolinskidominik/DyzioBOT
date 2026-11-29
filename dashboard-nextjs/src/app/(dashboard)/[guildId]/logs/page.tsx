@@ -16,6 +16,7 @@ import { useDirtyState } from "@/components/DirtyStateProvider";
 import { cn } from "@/lib/utils";
 import { useLang, useMessages } from "@/i18n/LanguageProvider";
 import { logsMessages, logEventTextEn } from "@/i18n/messages/logs";
+import { logPreviewsEn, logPreviewLabelsEn, logPreviewValuesEn } from "@/i18n/messages/logPreviewsEn";
 import { commonMessages } from "@/i18n/messages/common";
 
 function DeezySwitch({ className, ...props }: React.ComponentProps<typeof Switch>) {
@@ -264,7 +265,6 @@ function LogsPageContent() {
   const t = useMessages(logsMessages);
   const m = useMessages(commonMessages).module;
   const { lang } = useLang();
-  /** Nazwa/opis/notka zdarzenia w języku panelu (podgląd embeda zostaje po polsku, jak u bota). */
   const eventText = (eventType: string): { name: string; description: string; previewNote?: string | undefined } => {
     const base = LOG_EVENT_CONFIGS[eventType];
     const en = lang === "en" ? logEventTextEn[eventType] : undefined;
@@ -275,6 +275,7 @@ function LogsPageContent() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [channels, setChannels] = useState<Channel[]>([]);
+  const [botLanguage, setBotLanguage] = useState<"pl" | "en">("pl");
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState<CategoryKey>(FIRST_CATEGORY);
   const [selectedEvent, setSelectedEvent] = useState<string>(FIRST_EVENT);
@@ -324,12 +325,16 @@ function LogsPageContent() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [channelsData, configRes] = await Promise.all([
+      const [channelsData, configRes, generalSettings] = await Promise.all([
         fetchGuildData<Channel[]>(guildId, 'channels', `/api/discord/guild/${guildId}/channels`),
-        fetchWithAuth(`/api/guild/${guildId}/logs/config`)
+        fetchWithAuth(`/api/guild/${guildId}/logs/config`),
+        fetchWithAuth(`/api/guild/${guildId}/settings/general`)
+          .then((response) => response.ok ? response.json() : null)
+          .catch(() => null),
       ]);
 
       setChannels(channelsData.filter((ch: Channel) => ch.type === 0 || ch.type === 5));
+      setBotLanguage(generalSettings?.language === 'en' ? 'en' : 'pl');
 
       if (configRes.ok) {
         const configData = await configRes.json();
@@ -520,7 +525,14 @@ function LogsPageContent() {
   const selChannelName = selChannelId ? getChannelName(selChannelId) : null;
   const selColor = config.colorOverrides[selEventType] || decimalToHex(selConfig.color);
   const selFields = PREVIEW_FIELDS[selConfig.fieldsKey] ?? [];
-  const selFieldRows = buildPreviewRows(selFields);
+  const englishPreview = botLanguage === 'en' ? logPreviewsEn[selEventType] : undefined;
+  const previewHeading = englishPreview?.heading ?? selConfig.previewHeading ?? selConfig.name;
+  const previewBody = englishPreview ? englishPreview.body : selConfig.previewBody;
+  const selFieldRows = buildPreviewRows(englishPreview ? selFields.map((field) => ({
+    ...field,
+    k: logPreviewLabelsEn[field.k] ?? field.k,
+    v: logPreviewValuesEn[field.v] ?? field.v,
+  })) : selFields);
   const selCategory = categoryOf(selEventType);
   const isEnabled = config.enabled ?? true;
 
@@ -764,9 +776,9 @@ function LogsPageContent() {
                   style={{ borderLeft: `4px solid ${selColor}` }}
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-bold text-white">{renderMentionText(selConfig.previewHeading ?? selConfig.name)}</div>
-                    {selConfig.previewBody ? (
-                      <div className="mt-2 whitespace-pre-line text-xs leading-5 text-[#d8dbe6]">{renderMentionText(selConfig.previewBody)}</div>
+                    <div className="text-sm font-bold text-white">{renderMentionText(previewHeading)}</div>
+                    {previewBody ? (
+                      <div className="mt-2 whitespace-pre-line text-xs leading-5 text-[#d8dbe6]">{renderMentionText(previewBody)}</div>
                     ) : null}
                     <div className="mt-2 flex flex-col gap-1.5">
                       {selFieldRows.map((row, i) => (

@@ -1,3 +1,6 @@
+import { DEFAULT_LANG } from '../../i18n';
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { moderationMessages } from '../../i18n/messages/moderation';
 import { SlashCommandBuilder, PermissionFlagsBits, GuildMember, Guild } from 'discord.js';
 import type { ICommandOptions } from '../../interfaces/Command';
 import {
@@ -34,13 +37,18 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
   const guild: Guild = interaction.guild!;
   const errorEmbed = createModErrorEmbed('', guild.name);
 
+  let lang = DEFAULT_LANG;
+  let messages = moderationMessages[lang];
   try {
     await interaction.deferReply();
+    lang = await getGuildLanguage(interaction.guildId);
+    messages = moderationMessages[lang];
 
     const access = await checkCommandAccess({
       guildId: guild.id,
       member: interaction.member as GuildMember,
       commandKey: 'unban',
+      lang,
       requiredPermission: PermissionFlagsBits.BanMembers,
     });
     if (!access.allowed) {
@@ -53,7 +61,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
 
     const bannedUser = await findBannedUser(guild, targetUserId);
     if (!bannedUser) {
-      errorEmbed.setDescription('**Nie znaleziono użytkownika na liście banów.**');
+      errorEmbed.setDescription(messages.bannedUserNotFound);
       await interaction.editReply({ embeds: [errorEmbed] });
       return;
     }
@@ -68,10 +76,10 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
       try {
         await bannedUser.send({
           embeds: [createBaseEmbed({
-            title: '✅ Zostałeś odbanowany',
+            title: messages.unbannedDm,
             description:
-              `**Serwer:** ${guild.name}\n` +
-              `**Moderator:** <@${interaction.user.id}>`,
+              messages.dmServer(guild.name) +
+              messages.dmModerator(interaction.user.id),
             color: COLORS.JOIN,
           })],
         });
@@ -85,7 +93,10 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
       bannedUser,
       interaction.user,
       interaction.guild!.iconURL(),
-      interaction.guild!.name
+      interaction.guild!.name,
+      undefined,
+      undefined,
+      lang
     );
 
     await interaction.editReply({ embeds: [successEmbed] });
@@ -93,7 +104,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
     logger.error(`Błąd podczas próby odbanowania użytkownika: ${error}`);
     await interaction.editReply({
       embeds: [
-        errorEmbed.setDescription('**Wystąpił błąd podczas odbanowywania użytkownika.**'),
+        errorEmbed.setDescription(messages.unbanError),
       ],
     });
   }
