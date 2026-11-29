@@ -1,3 +1,5 @@
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { logMessages } from '../../i18n/messages/logs';
 import { Message, PartialMessage, AuditLogEvent, Client } from 'discord.js';
 import { sendLog, truncate, moderatorField } from '../../utils/logHelpers';
 import { getModerator } from '../../utils/auditLogHelpers';
@@ -12,6 +14,7 @@ export default async function run(
   if (!message.guild) return;
 
   if (message.author?.bot) return;
+  const messages = logMessages[await getGuildLanguage(message.guild.id)];
 
   try {
     await deleteSuggestionByMessageId(message.id);
@@ -34,21 +37,21 @@ export default async function run(
   const knownContent = message.partial ? snapshot?.content : message.content;
   const content =
     knownContent === undefined
-      ? '*Treść nieznana - wiadomość sprzed włączenia logów*'
-      : knownContent || '*Brak treści (możliwe embedy/attachmenty)*';
+      ? messages.deletedContentUnknown
+      : knownContent || messages.deletedContentEmpty;
 
   const attachmentUrls = message.attachments?.size
     ? message.attachments.map((a) => a.url)
     : snapshot?.attachmentUrls ?? [];
   const attachments = attachmentUrls.length
-    ? `\n**Załączniki (${attachmentUrls.length}):** ${attachmentUrls.join(', ')}`
+    ? messages.attachments(attachmentUrls.length, attachmentUrls.join(', '))
     : '';
 
   await sendLog(client, message.guild.id, 'messageDelete', {
     title: null,
-    description: `**🗑️ Wiadomość wysłana przez ${authorId ? `<@${authorId}>` : '**Nieznany**'} została usunięta na kanale <#${message.channelId}>.**\n\n${truncate(content, 1000)}${attachments}`,
+    description: messages.messageDeleted(authorId ? `<@${authorId}>` : messages.unknownBold, message.channelId, truncate(content, 1000), attachments),
     fields: moderator ? [moderatorField(moderator.id)] : [],
-    authorName: authorTag || 'Nieznany',
+    authorName: authorTag || messages.unknown,
     authorIcon,
   }, { channelId: message.channelId, userId: authorId });
 }

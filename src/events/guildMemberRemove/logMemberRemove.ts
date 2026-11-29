@@ -1,3 +1,5 @@
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { logMessages } from '../../i18n/messages/logs';
 import { GuildMember, AuditLogEvent, Client } from 'discord.js';
 import { sendLog, moderatorField } from '../../utils/logHelpers';
 import { getAuditLogEntry, getModerator, getReason } from '../../utils/auditLogHelpers';
@@ -5,6 +7,7 @@ import logger from '../../utils/logger';
 
 export default async function run(member: GuildMember, client: Client): Promise<void> {
   try {
+    const messages = logMessages[await getGuildLanguage(member.guild.id)];
     const kickEntry = await getAuditLogEntry(member.guild, AuditLogEvent.MemberKick, member.id);
 
     if (kickEntry) {
@@ -13,10 +16,10 @@ export default async function run(member: GuildMember, client: Client): Promise<
 
       await sendLog(client, member.guild.id, 'memberKick', {
         title: null,
-        description: `**👋 <@${member.id}> został wyrzucony.**`,
+        description: messages.memberKicked(member.id),
         fields: [
           ...(moderator ? [moderatorField(moderator.id)] : []),
-          ...(reason ? [{ name: 'Powód:', value: reason, inline: true }] : []),
+          ...(reason ? [{ name: messages.reason, value: reason, inline: true }] : []),
         ],
         authorName: member.user.tag,
         authorIcon: member.user.displayAvatarURL({ size: 64 }),
@@ -25,19 +28,19 @@ export default async function run(member: GuildMember, client: Client): Promise<
     } else {
       await sendLog(client, member.guild.id, 'memberLeave', {
         title: null,
-        description: `**📤 Użytkownik <@${member.id}> opuścił serwer.**`,
+        description: messages.memberLeft(member.id),
         authorName: member.user.tag,
         authorIcon: member.user.displayAvatarURL({ size: 64 }),
         fields: [
           {
-            name: '⏱️ Czas na serwerze',
+            name: messages.timeOnServer,
             value: member.joinedAt
               ? `<t:${Math.floor(member.joinedTimestamp! / 1000)}:R>`
-              : 'Nieznany',
+              : messages.unknown,
             inline: true,
           },
           {
-            name: '🔢 Liczba członków',
+            name: messages.memberCount,
             value: `${member.guild.memberCount}`,
             inline: true,
           },

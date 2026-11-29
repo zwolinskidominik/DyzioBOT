@@ -1,9 +1,11 @@
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { moderationMessages } from '../../i18n/messages/moderation';
 import { SlashCommandBuilder, PermissionFlagsBits, GuildMember } from 'discord.js';
 import type { ICommandOptions } from '../../interfaces/Command';
 import { getModFailMessage, applyTimeoutSafely } from '../../utils/moderationHelpers';
 import { createBaseEmbed, createErrorEmbed, formatWarnBar } from '../../utils/embedHelpers';
 import { COLORS } from '../../config/constants/colors';
-import { addWarn, WarnStep } from '../../services/warnService';
+import { addWarn, describeWarnStep, WarnStep } from '../../services/warnService';
 import { checkCommandAccess } from '../../services/moderationConfigService';
 import { logModerationAction } from '../../services/moderationLogService';
 import { sendLog, moderatorField } from '../../utils/logHelpers';
@@ -35,18 +37,20 @@ export const options = {
 
 export async function run({ interaction }: ICommandOptions): Promise<void> {
   await interaction.deferReply();
+  const lang = await getGuildLanguage(interaction.guildId);
+  const messages = moderationMessages[lang];
 
   try {
     const targetUser =
       interaction.options.getUser('user');
     if (!targetUser) {
-      await interaction.editReply({ embeds: [createErrorEmbed('Nie podano użytkownika.')] });
+      await interaction.editReply({ embeds: [createErrorEmbed(messages.userRequired)] });
       return;
     }
 
     const reason = interaction.options.getString('reason');
     if (!reason) {
-      await interaction.editReply({ embeds: [createErrorEmbed('Nie podano powodu.')] });
+      await interaction.editReply({ embeds: [createErrorEmbed(messages.reasonRequired)] });
       return;
     }
 
@@ -58,10 +62,11 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
       guildId: guild.id,
       member: requester,
       commandKey: 'warn',
+      lang,
       requiredPermission: PermissionFlagsBits.ModerateMembers,
     });
     if (!access.allowed) {
-      await interaction.editReply({ embeds: [createErrorEmbed(access.reason ?? 'Brak uprawnień.')] });
+      await interaction.editReply({ embeds: [createErrorEmbed(access.reason ?? messages.missingPermissions)] });
       return;
     }
     const { config } = access;
@@ -70,10 +75,10 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
     try {
       member = await guild.members.fetch(targetUser.id);
     } catch {
-      await interaction.editReply({ embeds: [createErrorEmbed('Nie udało się znaleźć użytkownika na serwerze.')] });
+      await interaction.editReply({ embeds: [createErrorEmbed(messages.warnMemberNotFound)] });
       return;
     }
-    const failMessage = getModFailMessage(member, requester, guild.members.me ?? null, 'warn');
+    const failMessage = getModFailMessage(member, requester, guild.members.me ?? null, 'warn', lang);
     if (failMessage) {
       logger.debug(
         `Warn command permissions check failed for ${interaction.user.tag} trying to warn ${targetUser.tag}`
@@ -94,6 +99,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
       moderatorId: interaction.user.id,
       moderatorTag: interaction.user.tag,
       steps: effectiveSteps,
+      lang,
     });
 
     if (!result.ok) {
@@ -110,19 +116,19 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
 
     if (step.action === 'ban') {
       try {
-        await member.ban({ reason: `Auto-ban: osiągnięto limit ostrzeżeń (${count})` });
+        await member.ban({ reason: messages.autoBanReason(count) });
 
         if (shouldDm) {
           try {
             await targetUser.send({
               embeds: [createBaseEmbed({
-                title: '🚫 Zostałeś zbanowany',
+                title: messages.bannedDm,
                 description:
-                  `**Serwer:** ${guild.name}\n` +
-                  `**Powód ostrzeżenia:** ${reason}\n` +
-                  `**Moderator:** <@${interaction.user.id}>\n\n` +
-                  `⚠️ **Osiągnięto limit ostrzeżeń (${count}/${limit})**\n` +
-                  `Zostałeś permanentnie zbanowany z serwera.`,
+                  messages.dmServer(guild.name) +
+                  messages.dmWarningReason(reason) +
+                  messages.dmModeratorParagraph(interaction.user.id) +
+                  messages.warningLimitReached(count, limit) +
+                  messages.permanentBanNotice,
                 color: COLORS.ERROR,
               })]
             });
@@ -132,16 +138,16 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
         }
 
         const embed = createBaseEmbed({
-          title: `🚫 Auto-ban: ${count} ostrzeżeń`,
+          title: messages.autoBanTitle(count),
           color: COLORS.ERROR,
           timestamp: false,
         }).addFields([
-          { name: 'Użytkownik', value: `<@!${targetUser.id}>`, inline: true },
+          { name: messages.userLabel, value: `<@!${targetUser.id}>`, inline: true },
           { name: 'Moderator', value: `<@${interaction.user.id}>`, inline: true },
-          { name: 'Powód', value: reason, inline: false },
-          { name: 'Kara', value: '**PERMANENTNY BAN**', inline: false },
+          { name: messages.reasonLabel, value: reason, inline: false },
+          { name: messages.punishmentLabel, value: messages.permanentBan, inline: false },
           {
-            name: 'Suma punktów',
+            name: messages.totalPointsLabel,
             value: `Ban: ${count}p ${formatWarnBar(botId, count)} ${limit}p (100%)`,
           },
         ]);
@@ -150,10 +156,10 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
 
         await sendLog(interaction.client, guild.id, 'moderationCommand', {
           title: null,
-          description: `**⚖️ Użyto komendy \`/warn\` wobec <@${targetUser.id}> - auto-ban po ${count} ostrzeżeniach.**`,
+          description: messages.autoBanLog(targetUser.id, count),
           fields: [
-            { name: 'Powód', value: reason, inline: false },
-            { name: 'Kara', value: '**PERMANENTNY BAN**', inline: false },
+            { name: messages.reasonLabel, value: reason, inline: false },
+            { name: messages.punishmentLabel, value: messages.permanentBan, inline: false },
             moderatorField(interaction.user.id),
           ],
           authorName: targetUser.tag,
@@ -186,12 +192,12 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
           try {
             await targetUser.send({
               embeds: [createBaseEmbed({
-                title: '👢 Zostałeś wyrzucony',
+                title: messages.kickedDm,
                 description:
-                  `**Serwer:** ${guild.name}\n` +
-                  `**Powód ostrzeżenia:** ${reason}\n` +
-                  `**Moderator:** <@${interaction.user.id}>\n\n` +
-                  `⚠️ **Osiągnięto ${count}/${limit} ostrzeżeń** - zostałeś wyrzucony z serwera.`,
+                  messages.dmServer(guild.name) +
+                  messages.dmWarningReason(reason) +
+                  messages.dmModeratorParagraph(interaction.user.id) +
+                  messages.autoKickNotice(count, limit),
                 color: COLORS.ERROR,
               })]
             });
@@ -203,24 +209,24 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
         await member.kick(reason);
 
         const embed = createBaseEmbed({
-          title: `👢 Auto-kick: ${count} ostrzeżeń`,
+          title: messages.autoKickTitle(count),
           color: COLORS.ERROR,
           timestamp: false,
         }).addFields([
-          { name: 'Użytkownik', value: `<@!${targetUser.id}>`, inline: true },
+          { name: messages.userLabel, value: `<@!${targetUser.id}>`, inline: true },
           { name: 'Moderator', value: `<@${interaction.user.id}>`, inline: true },
-          { name: 'Powód', value: reason, inline: false },
-          { name: 'Kara', value: '**WYRZUCENIE Z SERWERA**', inline: false },
+          { name: messages.reasonLabel, value: reason, inline: false },
+          { name: messages.punishmentLabel, value: messages.serverKick, inline: false },
         ]);
 
         await interaction.editReply({ embeds: [embed] });
 
         await sendLog(interaction.client, guild.id, 'moderationCommand', {
           title: null,
-          description: `**⚖️ Użyto komendy \`/warn\` wobec <@${targetUser.id}> - auto-kick po ${count} ostrzeżeniach.**`,
+          description: messages.autoKickLog(targetUser.id, count),
           fields: [
-            { name: 'Powód', value: reason, inline: false },
-            { name: 'Kara', value: '**WYRZUCENIE Z SERWERA**', inline: false },
+            { name: messages.reasonLabel, value: reason, inline: false },
+            { name: messages.punishmentLabel, value: messages.serverKick, inline: false },
             moderatorField(interaction.user.id),
           ],
           authorName: targetUser.tag,
@@ -252,22 +258,27 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
 
     const { muteEndTs, muteFailed } = await applyTimeoutSafely(member, muteDurationMs, reason);
     const muteStatusText = muteFailed
-      ? '❌ Nie udało się nałożyć (brak uprawnień - użytkownik ma prawdopodobnie rolę Administratora)'
-      : 'Brak wyciszenia';
+      ? messages.warnTimeoutFailed
+      : messages.noTimeout;
 
     if (shouldDm) {
       try {
-        const consequencesText = !isFinal ? `\n\n⚠️ **Kolejne ostrzeżenie:** ${nextStep.label}` : '';
+        const punishment = muteEndTs
+          ? messages.timeoutPenalty(lang === 'pl' ? step.label : describeWarnStep(step, lang).label)
+          : muteFailed ? messages.warnDmTimeoutFailed : messages.noTimeout;
+        const consequencesText = isFinal
+          ? ''
+          : messages.nextWarning(lang === 'pl' ? nextStep.label : describeWarnStep(nextStep, lang).label);
 
         await targetUser.send({
           embeds: [createBaseEmbed({
-            title: '⚠️ Otrzymałeś ostrzeżenie',
+            title: messages.warnedDm,
             description:
-              `**Serwer:** ${guild.name}\n` +
-              `**Powód:** ${reason}\n` +
-              `**Moderator:** <@${interaction.user.id}>\n` +
-              `**Kara:** ${muteEndTs ? `${step.label} wyciszenia` : muteFailed ? 'nie udało się nałożyć wyciszenia (brak uprawnień)' : 'Brak wyciszenia'}\n` +
-              `**Ostrzeżenia:** ${count}/${limit}` +
+              messages.dmServer(guild.name) +
+              messages.dmReason(reason) +
+              messages.dmModeratorLine(interaction.user.id) +
+              messages.dmPunishment(punishment) +
+              messages.dmWarningCount(count, limit) +
               consequencesText,
             color: COLORS.WARN,
           })]
@@ -281,20 +292,20 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
     const percent = Math.min(100, Math.round((count / limit) * 100));
 
     const embed = createBaseEmbed({
-      title: `Został nadany ${count} punkt ostrzeżeń`,
+      title: messages.warningTitle(count),
       color: COLORS.WARN,
       timestamp: false,
     }).addFields([
-      { name: 'Użytkownik', value: `<@!${targetUser.id}>`, inline: true },
+      { name: messages.userLabel, value: `<@!${targetUser.id}>`, inline: true },
       { name: 'Moderator', value: `<@${interaction.user.id}>`, inline: true },
-      { name: 'Powód', value: reason, inline: false },
+      { name: messages.reasonLabel, value: reason, inline: false },
       {
-        name: 'Czas trwania',
+        name: messages.durationLabel,
         value: muteEndTs ? `<t:${muteEndTs}:F>` : muteStatusText,
         inline: false,
       },
       {
-        name: 'Suma punktów',
+        name: messages.totalPointsLabel,
         value: `Ban: ${count}p ${bar} ${limit}p (${percent}%)`,
       },
     ]);
@@ -303,15 +314,15 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
 
     await sendLog(interaction.client, guild.id, 'moderationCommand', {
       title: null,
-      description: `**⚖️ Użyto komendy \`/warn\` wobec <@${targetUser.id}>.**`,
+      description: messages.warningLog(targetUser.id),
       fields: [
-        { name: 'Powód', value: reason, inline: false },
+        { name: messages.reasonLabel, value: reason, inline: false },
         {
-          name: 'Kara',
-          value: muteEndTs ? `Wyciszenie do <t:${muteEndTs}:F>` : muteStatusText,
+          name: messages.punishmentLabel,
+          value: muteEndTs ? messages.timeoutUntil(muteEndTs) : muteStatusText,
           inline: true,
         },
-        { name: 'Ostrzeżenia', value: `${count}/${limit}`, inline: true },
+        { name: messages.warningsLabel, value: `${count}/${limit}`, inline: true },
         moderatorField(interaction.user.id),
       ],
       authorName: targetUser.tag,

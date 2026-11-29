@@ -1,3 +1,5 @@
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { logMessages } from '../../i18n/messages/logs';
 import { ThreadChannel, Client, AuditLogEvent } from 'discord.js';
 import { sendLog, moderatorField } from '../../utils/logHelpers';
 import { getModerator } from '../../utils/auditLogHelpers';
@@ -9,6 +11,7 @@ export default async function run(
   client: Client
 ): Promise<void> {
   try {
+    const messages = logMessages[await getGuildLanguage(newThread.guild.id)];
     const ctx = newThread.parentId ? { channelId: newThread.parentId } : undefined;
 
     const moderator = await getModerator(newThread.guild, AuditLogEvent.ThreadUpdate, newThread.id);
@@ -17,10 +20,10 @@ export default async function run(
     if (oldThread.name !== newThread.name) {
       await sendLog(client, newThread.guild.id, 'threadUpdate', {
         title: null,
-        description: `**✏️ Zaktualizowano nazwę wątku <#${newThread.id}>.**`,
+        description: messages.threadRenamed(newThread.id),
         fields: [
-          { name: 'Stara nazwa', value: oldThread.name, inline: true },
-          { name: 'Nowa nazwa', value: newThread.name, inline: true },
+          { name: messages.oldName, value: oldThread.name, inline: true },
+          { name: messages.newName, value: newThread.name, inline: true },
           ...modFields,
         ],
       }, ctx);
@@ -30,8 +33,8 @@ export default async function run(
       await sendLog(client, newThread.guild.id, 'threadUpdate', {
         title: null,
         description: newThread.archived
-          ? `**📦 Wątek <#${newThread.id}> został zarchiwizowany.**`
-          : `**📂 Wątek <#${newThread.id}> został odarchiwizowany.**`,
+          ? messages.threadArchived(newThread.id)
+          : messages.threadUnarchived(newThread.id),
         fields: modFields,
       }, ctx);
     }
@@ -40,8 +43,8 @@ export default async function run(
       await sendLog(client, newThread.guild.id, 'threadUpdate', {
         title: null,
         description: newThread.locked
-          ? `**🔒 Wątek <#${newThread.id}> został zamknięty.**`
-          : `**🔓 Wątek <#${newThread.id}> został otwarty.**`,
+          ? messages.threadLocked(newThread.id)
+          : messages.threadUnlocked(newThread.id),
         fields: modFields,
       }, ctx);
     }

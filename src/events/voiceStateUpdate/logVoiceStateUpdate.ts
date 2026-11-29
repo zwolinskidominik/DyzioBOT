@@ -1,3 +1,5 @@
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { logMessages } from '../../i18n/messages/logs';
 import { VoiceState, Client, AuditLogEvent } from 'discord.js';
 import { sendLog, moderatorField } from '../../utils/logHelpers';
 import { getModerator } from '../../utils/auditLogHelpers';
@@ -15,9 +17,9 @@ import logger from '../../utils/logger';
  * się pusty. Dlatego dla pustego kanału wstawiamy zapamiętaną nazwę (czytelną niezależnie od
  * tego, czy kanał zaraz zniknie), a dla kanału, w którym ktoś został, zostawiamy wzmiankę.
  */
-function channelRef(state: VoiceState): string {
+function channelRef(state: VoiceState, unknownChannel: string): string {
   const channel = state.channel;
-  if (!channel) return '**nieznany kanał**';
+  if (!channel) return unknownChannel;
   // `?.` celowo: helper jest wołany w trakcie budowania treści logu, więc wyjątek tutaj
   // (np. przy niepełnym obiekcie kanału) zabiłby cały wpis. Brak danych o członkach → wzmianka.
   return channel.members?.size === 0 ? `**${channel.name}**` : `<#${channel.id}>`;
@@ -31,13 +33,14 @@ export default async function run(
   try {
     const member = newState.member || oldState.member;
     if (!member) return;
+    const messages = logMessages[await getGuildLanguage(newState.guild.id)];
 
     const ctx = { userId: member.id, member };
 
     if (!oldState.channel && newState.channel) {
       await sendLog(client, newState.guild.id, 'voiceJoin', {
         title: null,
-        description: `**🔊 <@${member.id}> dołączył do kanału głosowego <#${newState.channelId}>.**`,
+        description: messages.voiceJoined(member.id, newState.channelId ?? ''),
         authorName: member.user.tag,
         authorIcon: member.user.displayAvatarURL({ size: 64 }),
       }, ctx);
@@ -53,7 +56,7 @@ export default async function run(
       if (moderator) {
         await sendLog(client, oldState.guild.id, 'voiceDisconnect', {
           title: null,
-          description: `**⚡ <@${member.id}> został odłączony od kanału głosowego ${channelRef(oldState)}.**`,
+          description: messages.voiceDisconnected(member.id, channelRef(oldState, messages.unknownChannel)),
           fields: [moderatorField(moderator.id)],
           authorName: member.user.tag,
           authorIcon: member.user.displayAvatarURL({ size: 64 }),
@@ -61,7 +64,7 @@ export default async function run(
       } else {
         await sendLog(client, oldState.guild.id, 'voiceLeave', {
           title: null,
-          description: `**🔇 <@${member.id}> wyszedł z kanału głosowego ${channelRef(oldState)}.**`,
+          description: messages.voiceLeft(member.id, channelRef(oldState, messages.unknownChannel)),
           authorName: member.user.tag,
           authorIcon: member.user.displayAvatarURL({ size: 64 }),
         }, ctx);
@@ -78,7 +81,7 @@ export default async function run(
       if (moderator) {
         await sendLog(client, newState.guild.id, 'voiceMemberMove', {
           title: null,
-          description: `**👉 <@${member.id}> został przeniesiony z ${channelRef(oldState)} na <#${newState.channelId}>.**`,
+          description: messages.voiceMovedByModerator(member.id, channelRef(oldState, messages.unknownChannel), newState.channelId ?? ''),
           fields: [moderatorField(moderator.id)],
           authorName: member.user.tag,
           authorIcon: member.user.displayAvatarURL({ size: 64 }),
@@ -86,7 +89,7 @@ export default async function run(
       } else {
         await sendLog(client, newState.guild.id, 'voiceMove', {
           title: null,
-          description: `**🔀 <@${member.id}> przeniósł się z kanału ${channelRef(oldState)} na <#${newState.channelId}>.**`,
+          description: messages.voiceMoved(member.id, channelRef(oldState, messages.unknownChannel), newState.channelId ?? ''),
           authorName: member.user.tag,
           authorIcon: member.user.displayAvatarURL({ size: 64 }),
         }, ctx);
@@ -97,28 +100,28 @@ export default async function run(
       const stateChanges: string[] = [];
 
       if (oldState.serverMute !== newState.serverMute) {
-        stateChanges.push(newState.serverMute ? '🔇 Wyciszony przez serwer' : '🔊 Odciszony przez serwer');
+        stateChanges.push(newState.serverMute ? messages.serverMuted : messages.serverUnmuted);
       }
       if (oldState.serverDeaf !== newState.serverDeaf) {
-        stateChanges.push(newState.serverDeaf ? '🔇 Ogłuszony przez serwer' : '🔊 Odgłuszony przez serwer');
+        stateChanges.push(newState.serverDeaf ? messages.serverDeafened : messages.serverUndeafened);
       }
       if (oldState.selfMute !== newState.selfMute) {
-        stateChanges.push(newState.selfMute ? '🔇 Wyciszył mikrofon' : '🔊 Włączył mikrofon');
+        stateChanges.push(newState.selfMute ? messages.selfMuted : messages.selfUnmuted);
       }
       if (oldState.selfDeaf !== newState.selfDeaf) {
-        stateChanges.push(newState.selfDeaf ? '🔇 Ogłuszył się' : '🔊 Odgłuszył się');
+        stateChanges.push(newState.selfDeaf ? messages.selfDeafened : messages.selfUndeafened);
       }
       if (oldState.streaming !== newState.streaming) {
-        stateChanges.push(newState.streaming ? '📡 Rozpoczął stream' : '📡 Zakończył stream');
+        stateChanges.push(newState.streaming ? messages.streamStarted : messages.streamStopped);
       }
       if (oldState.selfVideo !== newState.selfVideo) {
-        stateChanges.push(newState.selfVideo ? '📹 Włączył kamerę' : '📹 Wyłączył kamerę');
+        stateChanges.push(newState.selfVideo ? messages.cameraEnabled : messages.cameraDisabled);
       }
 
       if (stateChanges.length > 0) {
         await sendLog(client, newState.guild.id, 'voiceStateChange', {
           title: null,
-          description: `**🎤 <@${member.id}> zmienił stan głosu na <#${newState.channelId}>.**\n${stateChanges.map(s => `• ${s}`).join('\n')}`,
+          description: messages.voiceStateChanged(member.id, newState.channelId ?? '', stateChanges.map(s => `• ${s}`).join('\n')),
           authorName: member.user.tag,
           authorIcon: member.user.displayAvatarURL({ size: 64 }),
         }, ctx);

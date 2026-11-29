@@ -2,6 +2,9 @@ import type { Messages } from './index';
 import { commonMessages } from './messages/common';
 import { helpMessages } from './messages/help';
 import { sayMessages } from './messages/say';
+import { moderationMessages } from './messages/moderation';
+import { logMessages } from './messages/logs';
+import { antiSpamMessages } from './messages/antiSpam';
 
 /**
  * Wszystkie słowniki bota - test sprawdza na nich, czy angielska wersja ma te same klucze co polska
@@ -11,4 +14,7 @@ export const ALL_CATALOGS: Record<string, Messages<unknown>> = {
   common: commonMessages,
   help: helpMessages,
   say: sayMessages,
+  moderation: moderationMessages,
+  logs: logMessages,
+  antiSpam: antiSpamMessages,
 };

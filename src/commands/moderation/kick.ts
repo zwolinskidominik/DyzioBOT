@@ -1,3 +1,6 @@
+import { DEFAULT_LANG } from '../../i18n';
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { moderationMessages } from '../../i18n/messages/moderation';
 import {
   SlashCommandBuilder,
   PermissionFlagsBits,
@@ -41,13 +44,18 @@ export const options = {
 export async function run({ interaction }: ICommandOptions): Promise<void> {
   const guild: Guild = interaction.guild!;
   const errorEmbed = createModErrorEmbed('', guild.name);
+  let lang = DEFAULT_LANG;
+  let messages = moderationMessages[lang];
   try {
     await interaction.deferReply();
+    lang = await getGuildLanguage(interaction.guildId);
+    messages = moderationMessages[lang];
 
     const access = await checkCommandAccess({
       guildId: guild.id,
       member: interaction.member as GuildMember,
       commandKey: 'kick',
+      lang,
       requiredPermission: PermissionFlagsBits.KickMembers,
     });
     if (!access.allowed) {
@@ -59,7 +67,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
     const targetUser = interaction.options.getUser('user');
     if (!targetUser) {
       await interaction.editReply({
-        embeds: [errorEmbed.setDescription('**Nie znaleziono użytkownika.**')],
+        embeds: [errorEmbed.setDescription(messages.userNotFound)],
       });
       return;
     }
@@ -68,7 +76,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
     const reason = interaction.options.getString('reason');
     if (!reason) {
       await interaction.editReply({
-        embeds: [errorEmbed.setDescription('**Nie podano powodu.**')],
+        embeds: [errorEmbed.setDescription(messages.reasonRequiredBold)],
       });
       return;
     }
@@ -78,7 +86,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
       targetMember = await guild.members.fetch(targetUserId);
     } catch {
       await interaction.editReply({
-        embeds: [errorEmbed.setDescription('**Nie można znaleźć użytkownika na serwerze.**')],
+        embeds: [errorEmbed.setDescription(messages.memberNotFound)],
       });
       return;
     }
@@ -86,13 +94,13 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
     if (!guild.members.me) {
       await interaction.editReply({
         embeds: [
-          errorEmbed.setDescription('**Wystąpił błąd podczas sprawdzania uprawnień bota.**'),
+          errorEmbed.setDescription(messages.botPermissionError),
         ],
       });
       return;
     }
 
-    const failMessage = getModFailMessage(targetMember, interaction.member as GuildMember, guild.members.me, 'kick');
+    const failMessage = getModFailMessage(targetMember, interaction.member as GuildMember, guild.members.me, 'kick', lang);
     if (failMessage) {
       await interaction.editReply({
         embeds: [errorEmbed.setDescription(`**${failMessage}**`)],
@@ -104,11 +112,11 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
       try {
         await targetUser.send({
           embeds: [createBaseEmbed({
-            title: '👢 Zostałeś wyrzucony',
+            title: messages.kickedDm,
             description:
-              `**Serwer:** ${guild.name}\n` +
-              `**Powód:** ${reason}\n` +
-              `**Moderator:** <@${interaction.user.id}>`,
+              messages.dmServer(guild.name) +
+              messages.dmReason(reason) +
+              messages.dmModerator(interaction.user.id),
             color: COLORS.ERROR,
           })],
         });
@@ -137,7 +145,9 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
       interaction.user,
       interaction.guild!.iconURL(),
       interaction.guild!.name,
-      reason
+      reason,
+      undefined,
+      lang
     );
 
     await interaction.editReply({ embeds: [successEmbed] });
@@ -145,7 +155,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
     logger.error(`Błąd podczas wyrzucenia użytkownika: ${error}`);
     await interaction.editReply({
       embeds: [
-        errorEmbed.setDescription('**Wystąpił błąd podczas próby wyrzucenia użytkownika.**'),
+        errorEmbed.setDescription(messages.kickError),
       ],
     });
   }

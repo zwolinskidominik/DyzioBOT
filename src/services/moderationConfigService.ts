@@ -1,3 +1,5 @@
+import { moderationMessages } from '../i18n/messages/moderation';
+import { DEFAULT_LANG, type Lang } from '../i18n';
 import { GuildMember } from 'discord.js';
 import type { DocumentType } from '@typegoose/typegoose';
 import {
@@ -48,17 +50,19 @@ export async function checkCommandAccess(params: {
   member: GuildMember;
   commandKey: ModerationCommandKey;
   requiredPermission: bigint;
+  lang?: Lang;
 }): Promise<CommandAccessResult> {
   const { guildId, member, commandKey, requiredPermission } = params;
   const config = await getOrCreateModerationConfig(guildId);
+  const messages = moderationMessages[params.lang ?? DEFAULT_LANG];
 
   if (!config.enabled) {
-    return { allowed: false, reason: 'Moduł moderacji jest wyłączony na tym serwerze.', config };
+    return { allowed: false, reason: messages.moduleDisabled, config };
   }
 
   const cmdConfig: ModerationCommandConfig = config[commandKey];
   if (!cmdConfig.on) {
-    return { allowed: false, reason: 'Ta komenda jest wyłączona na tym serwerze.', config };
+    return { allowed: false, reason: messages.commandDisabled, config };
   }
 
   if (member.permissions.has(requiredPermission)) {
@@ -70,5 +74,5 @@ export async function checkCommandAccess(params: {
     return { allowed: true, config };
   }
 
-  return { allowed: false, reason: 'Nie masz uprawnień do użycia tej komendy.', config };
+  return { allowed: false, reason: messages.commandDenied, config };
 }

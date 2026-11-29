@@ -1,3 +1,6 @@
+import type { Lang } from '../../i18n';
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { antiSpamMessages } from '../../i18n/messages/antiSpam';
 import {
   Message,
   Client,
@@ -22,7 +25,7 @@ import {
   AntiSpamRuleId,
 } from '../../services/antiSpamService';
 import { AntiSpamPunishment } from '../../models/AntiSpamConfig';
-import { addWarn, WarnStep } from '../../services/warnService';
+import { addWarn, describeWarnStep, WarnStep } from '../../services/warnService';
 import { getOrCreateModerationConfig } from '../../services/moderationConfigService';
 import { sendLog, truncate } from '../../utils/logHelpers';
 import { applyTimeoutSafely } from '../../utils/moderationHelpers';
@@ -69,10 +72,11 @@ export async function resolveSpamSource(message: Message): Promise<SpamSource | 
 }
 
 /** Linia „Użytkownik" do logu + informacja o aplikacji zewnętrznej, jeśli jej użyto. */
-function sourceLines(source: SpamSource): string {
-  const userLine = `**Użytkownik:** <@${source.user.id}> (${source.user.tag})\n`;
+function sourceLines(source: SpamSource, lang: Lang): string {
+  const messages = antiSpamMessages[lang];
+  const userLine = messages.userLine(source.user.id, source.user.tag);
   if (!source.viaApp) return userLine;
-  return userLine + `**Przez aplikację:** ${escapeMarkdown(source.viaApp.username)} (\`${source.viaApp.id}\`)\n`;
+  return userLine + messages.appLine(escapeMarkdown(source.viaApp.username), source.viaApp.id);
 }
 
 /**
@@ -139,17 +143,19 @@ export default async function run(message: Message, client: Client): Promise<boo
         await message.delete().catch(() => {});
       }
 
-      const actionLabel = await applyRulePunishment(guild.id, client, source, 'repeat', settings.repeat);
+      const lang = await getGuildLanguage(guild.id);
+      const messages = antiSpamMessages[lang];
+      const actionLabel = await applyRulePunishment(guild.id, client, source, 'repeat', settings.repeat, lang);
 
       const channelMentions = floodResult.channels.map((ch) => `<#${ch}>`).join(', ');
       await sendLog(client, guild.id, 'antiSpam', {
-        title: '🛡️ Wykryto powtarzające się wiadomości',
+        title: messages.repeatedMessages,
         description:
-          sourceLines(source) +
-          `**Powtórzona treść:** \`${truncate(message.content, 100)}\`\n` +
-          `**Powtórzeń:** ${floodResult.duplicateCount} w ${settings.repeat.windowSeconds}s\n` +
-          `**Kanały:** ${channelMentions}\n` +
-          `**Akcja:** ${actionLabel}`,
+          sourceLines(source, lang) +
+          messages.repeatedContent(truncate(message.content, 100)) +
+          messages.repeatCount(floodResult.duplicateCount, settings.repeat.windowSeconds) +
+          messages.channels(channelMentions) +
+          messages.action(actionLabel),
       });
 
       return true;
@@ -173,15 +179,17 @@ export default async function run(message: Message, client: Client): Promise<boo
         await deleteRecentMessages(message, source.user.id);
       }
 
-      const actionLabel = await applyRulePunishment(guild.id, client, source, 'rate', settings.rate);
+      const lang = await getGuildLanguage(guild.id);
+      const messages = antiSpamMessages[lang];
+      const actionLabel = await applyRulePunishment(guild.id, client, source, 'rate', settings.rate, lang);
 
       await sendLog(client, guild.id, 'antiSpam', {
-        title: '🛡️ Wykryto zbyt szybkie wiadomości',
+        title: messages.rateExceeded,
         description:
-          sourceLines(source) +
-          `**Kanał:** <#${message.channelId}>\n` +
-          `**Wykryto:** ${result.messageCount} wiadomości w ${settings.rate.windowSeconds}s\n` +
-          `**Akcja:** ${actionLabel}`,
+          sourceLines(source, lang) +
+          messages.channel(message.channelId) +
+          messages.rateCount(result.messageCount, settings.rate.windowSeconds) +
+          messages.action(actionLabel),
       });
 
       // Short-circuit - don't process this message further (no XP, no suggestions, etc.)
@@ -231,10 +239,11 @@ async function applyRulePunishment(
   client: Client,
   source: SpamSource,
   ruleId: AntiSpamRuleId,
-  rule: AntiSpamRuleSettings
+  rule: AntiSpamRuleSettings,
+  lang: Lang
 ): Promise<string> {
   const punishment = await getNextPunishment(guildId, source.user.id, ruleId, rule);
-  const label = await executeAction(source.member, client, punishment, rule.muteDuration);
+  const label = await executeAction(source.member, client, punishment, rule.muteDuration, lang);
   await recordIncident(guildId, source.user.id, ruleId, punishment);
   return label;
 }
@@ -246,26 +255,28 @@ async function executeAction(
   member: GuildMember,
   client: Client,
   punishment: AntiSpamPunishment,
-  muteDurationMinutes: string
+  muteDurationMinutes: string,
+  lang: Lang
 ): Promise<string> {
+  const messages = antiSpamMessages[lang];
 
   try {
     switch (punishment) {
       case 'none':
-        return 'Brak dodatkowej kary';
+        return messages.noPunishment;
 
       case 'mute': {
         if (member.moderatable) {
           const ms = Number(muteDurationMinutes) * 60 * 1000;
-          await member.timeout(ms, 'Anti-Spam: automatyczne wyciszenie');
-          return `Wyciszenie na ${muteDurationMinutes} min`;
+          await member.timeout(ms, messages.automaticTimeout);
+          return messages.timeoutLabel(muteDurationMinutes);
         }
-        return 'Wyciszenie (brak uprawnień)';
+        return messages.timeoutDenied;
       }
 
       case 'warn': {
         const botUser = client.user;
-        const reason = 'Anti-Spam: automatyczne ostrzeżenie za spam';
+        const reason = messages.automaticWarning;
 
         // Anti-Spam wpina się w TĘ SAMĄ konfigurowalną drabinkę co /warn (Rule Engine bez LLM) -
         // steps pochodzą z ModerationConfig serwera, nie z hardcoded stałych.
@@ -282,13 +293,13 @@ async function executeAction(
           moderatorId: botUser?.id ?? 'system',
           // Stała etykieta zamiast botUser.tag - nick bota na serwerze może się zmieniać
           // (np. przez Ustawienia → Profil), a to ostrzeżenie jest automatyczne, nie ludzkie.
-          moderatorTag: 'Anti-Spam (automatycznie)',
+          moderatorTag: messages.automaticModerator,
           steps,
         });
 
         if (!result.ok) {
           logger.error(`Anti-Spam: nie udało się zapisać ostrzeżenia dla ${member.id}: ${result.message}`);
-          return 'Ostrzeżenie (błąd zapisu)';
+          return messages.warningNotSaved;
         }
 
         // To ostrzeżenie może realnie oznaczać auto-ban, auto-kick albo timeout wg poziomu kary -
@@ -298,38 +309,38 @@ async function executeAction(
 
         if (step.action === 'ban') {
           try {
-            await member.ban({ reason: `Auto-ban: osiągnięto limit ostrzeżeń (${count}) - Anti-Spam` });
+            await member.ban({ reason: messages.automaticBanReason(count) });
           } catch (err) {
             logger.error(`Anti-Spam: błąd przy auto-banie ${member.id}: ${err}`);
-            return `Ostrzeżenie ${count}/${limit} (nie udało się zbanować)`;
+            return messages.warningBanFailed(count, limit);
           }
           try {
             await member.user.send({
               embeds: [createBaseEmbed({
-                title: '🚫 Zostałeś zbanowany',
+                title: messages.bannedDm,
                 description:
-                  `**Serwer:** ${member.guild.name}\n` +
-                  `**Powód:** Zbyt szybkie wysyłanie wiadomości (Anti-Spam)\n\n` +
-                  `⚠️ **Osiągnięto limit ostrzeżeń (${count}/${limit})**\n` +
-                  `Zostałeś permanentnie zbanowany z serwera.`,
+                  messages.serverLine(member.guild.name) +
+                  messages.spamReason +
+                  messages.warningLimit(count, limit) +
+                  messages.permanentBan,
                 color: COLORS.ERROR,
               })],
             });
           } catch {
             logger.debug(`Anti-Spam: nie można wysłać DM (ban) do ${member.id}`);
           }
-          return `Auto-ban (${count}/${limit})`;
+          return messages.autoBanLabel(count, limit);
         }
 
         if (step.action === 'kick') {
           try {
             await member.user.send({
               embeds: [createBaseEmbed({
-                title: '👢 Zostałeś wyrzucony',
+                title: messages.kickedDm,
                 description:
-                  `**Serwer:** ${member.guild.name}\n` +
-                  `**Powód:** Zbyt szybkie wysyłanie wiadomości (Anti-Spam)\n\n` +
-                  `⚠️ **Osiągnięto ${count}/${limit} ostrzeżeń** - zostałeś wyrzucony z serwera.`,
+                  messages.serverLine(member.guild.name) +
+                  messages.spamReason +
+                  messages.kickLimit(count, limit),
                 color: COLORS.ERROR,
               })],
             });
@@ -337,12 +348,12 @@ async function executeAction(
             logger.debug(`Anti-Spam: nie można wysłać DM (kick) do ${member.id}`);
           }
           try {
-            await member.kick('Anti-Spam: automatyczne wyrzucenie po ostrzeżeniach');
+            await member.kick(messages.autoKickReason);
           } catch (err) {
             logger.error(`Anti-Spam: błąd przy auto-kicku ${member.id}: ${err}`);
-            return `Ostrzeżenie ${count}/${limit} (nie udało się wyrzucić)`;
+            return messages.warningKickFailed(count, limit);
           }
-          return `Auto-kick (${count}/${limit})`;
+          return messages.autoKickLabel(count, limit);
         }
 
         const muteDurationMs = step.action === 'mute' ? step.durationMs : 0;
@@ -350,16 +361,19 @@ async function executeAction(
 
         try {
           const consequencesText = !isFinal
-            ? `\n\n⚠️ **Kolejne ostrzeżenie:** ${nextStep.label}`
+            ? messages.nextWarning(lang === 'pl' ? nextStep.label : describeWarnStep(nextStep, lang).label)
             : '';
+          const penalty = muteEndTs
+            ? messages.timeoutPenalty(lang === 'pl' ? step.label : describeWarnStep(step, lang).label)
+            : muteFailed ? messages.timeoutDmDenied : messages.noTimeout;
           await member.user.send({
             embeds: [createBaseEmbed({
-              title: '⚠️ Otrzymałeś ostrzeżenie (Anti-Spam)',
+              title: messages.warnedDm,
               description:
-                `**Serwer:** ${member.guild.name}\n` +
-                `**Powód:** Zbyt szybkie wysyłanie wiadomości (automatyczna reguła Anti-Spam)\n` +
-                `**Kara:** ${muteEndTs ? `${step.label} wyciszenia` : muteFailed ? 'nie udało się nałożyć wyciszenia (brak uprawnień)' : 'Brak wyciszenia'}\n` +
-                `**Ostrzeżenia:** ${count}/${limit}` +
+                messages.serverLine(member.guild.name) +
+                messages.automaticRuleReason +
+                messages.penaltyLine(penalty) +
+                messages.warningCount(count, limit) +
                 consequencesText,
               color: COLORS.WARN,
             })],
@@ -368,36 +382,36 @@ async function executeAction(
           logger.debug(`Anti-Spam: nie można wysłać DM (ostrzeżenie) do ${member.id}`);
         }
 
-        if (muteEndTs) return `Ostrzeżenie + wyciszenie (${count}/${limit})`;
-        if (muteFailed) return `Ostrzeżenie (${count}/${limit}, wyciszenie nieudane)`;
-        return `Ostrzeżenie (${count}/${limit})`;
+        if (muteEndTs) return messages.warnedAndTimedOut(count, limit);
+        if (muteFailed) return messages.timeoutFailed(count, limit);
+        return messages.warnedLabel(count, limit);
       }
 
       case 'kick': {
         if (member.kickable) {
-          await member.kick('Anti-Spam: automatyczne wyrzucenie za spam');
-          return 'Wyrzucenie z serwera';
+          await member.kick(messages.automaticKick);
+          return messages.kickLabel;
         }
-        return 'Wyrzucenie (brak uprawnień)';
+        return messages.kickDenied;
       }
 
       case 'ban': {
         if (member.bannable) {
           await member.ban({
-            reason: 'Anti-Spam: automatyczny ban za spam',
+            reason: messages.automaticBan,
             deleteMessageSeconds: 60,
           });
           return 'Ban';
         }
-        return 'Ban (brak uprawnień)';
+        return messages.banDenied;
       }
 
       default:
-        return 'Nieznana akcja';
+        return messages.unknownAction;
     }
   } catch (error) {
     logger.error(`Anti-Spam: błąd wykonania kary "${punishment}": ${error}`);
-    return `Błąd: ${punishment}`;
+    return messages.error(punishment);
   }
 }
 
@@ -440,16 +454,18 @@ async function checkInviteLinks(
         await message.delete().catch(() => {});
       }
 
-      const actionLabel = await applyRulePunishment(message.guild!.id, client, source, 'invites', rule);
+      const lang = await getGuildLanguage(message.guild?.id);
+      const messages = antiSpamMessages[lang];
+      const actionLabel = await applyRulePunishment(message.guild!.id, client, source, 'invites', rule, lang);
 
       await sendLog(client, message.guild!.id, 'antiSpam', {
-        title: '🛡️ Zablokowane zaproszenie',
+        title: messages.inviteBlocked,
         description:
-          sourceLines(source) +
-          `**Kanał:** <#${message.channelId}>\n` +
-          `**Zaproszenie do:** ${invite.guild.name} (\`${invite.guild.id}\`)\n` +
-          `**Kod:** \`${code}\`\n` +
-          `**Akcja:** ${actionLabel}`,
+          sourceLines(source, lang) +
+          messages.channel(message.channelId) +
+          messages.inviteDestination(invite.guild.name, invite.guild.id) +
+          messages.inviteCode(code) +
+          messages.action(actionLabel),
       });
 
       return true;
@@ -480,8 +496,13 @@ async function checkMassMentions(
   const totalMentions = mentionedUsers + mentionedRoles;
   const mentionsEveryone = message.mentions.everyone; // true for @everyone or @here
 
+  if (!mentionsEveryone && totalMentions <= rule.threshold) return false;
+
+  const lang = await getGuildLanguage(message.guild?.id);
+  const messages = antiSpamMessages[lang];
+
   if (mentionsEveryone) {
-    return await blockMention(message, client, source, rule, 'Użycie @everyone / @here', '@everyone/@here');
+    return await blockMention(message, client, source, rule, messages.massMention, '@everyone/@here', lang);
   }
 
   if (totalMentions > rule.threshold) {
@@ -490,8 +511,9 @@ async function checkMassMentions(
       client,
       source,
       rule,
-      `Zbyt wiele wzmianek (${totalMentions})`,
-      `${mentionedUsers} użytkowników, ${mentionedRoles} ról`
+      messages.tooManyMentions(totalMentions),
+      messages.mentionCounts(mentionedUsers, mentionedRoles),
+      lang
     );
   }
 
@@ -507,8 +529,10 @@ async function blockMention(
   source: SpamSource,
   rule: AntiSpamRuleSettings,
   reason: string,
-  details: string
+  details: string,
+  lang: Lang
 ): Promise<boolean> {
+  const messages = antiSpamMessages[lang];
   logger.warn(
     `🛡️ Anti-Spam: zablokowano masowe wzmianki od ${source.user.tag} ` +
       `(${source.user.id}) - ${reason}`
@@ -518,16 +542,16 @@ async function blockMention(
     await message.delete().catch(() => {});
   }
 
-  const actionLabel = await applyRulePunishment(message.guild!.id, client, source, 'mentions', rule);
+  const actionLabel = await applyRulePunishment(message.guild!.id, client, source, 'mentions', rule, lang);
 
   await sendLog(client, message.guild!.id, 'antiSpam', {
-    title: '🛡️ Zablokowane wzmianki',
+    title: messages.mentionsBlocked,
     description:
-      sourceLines(source) +
-      `**Kanał:** <#${message.channelId}>\n` +
-      `**Powód:** ${reason}\n` +
-      `**Szczegóły:** ${details}\n` +
-      `**Akcja:** ${actionLabel}`,
+      sourceLines(source, lang) +
+      messages.channel(message.channelId) +
+      messages.reason(reason) +
+      messages.details(details) +
+      messages.action(actionLabel),
   });
 
   return true;

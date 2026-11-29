@@ -1,3 +1,6 @@
+import { intlLocale, type Lang } from '../../i18n';
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { moderationMessages } from '../../i18n/messages/moderation';
 import {
   SlashCommandBuilder,
   User,
@@ -32,9 +35,12 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
   const userId = targetUser.id;
   const guildId = interaction.guild!.id;
 
+  const lang = await getGuildLanguage(guildId);
+  const messages = moderationMessages[lang];
+
   if (!hasPermissionToCheckOthers(interaction, userId)) {
     await interaction.reply({
-      embeds: [createErrorEmbed('Nie masz uprawnień do sprawdzania ostrzeżeń innych użytkowników.')],
+      embeds: [createErrorEmbed(messages.cannotCheckOthers)],
       flags: MessageFlags.Ephemeral,
     });
     return;
@@ -57,28 +63,28 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
       count,
       warnings,
       interaction.user.tag,
-      interaction.user.displayAvatarURL()
+      interaction.user.displayAvatarURL(),
+      lang
     );
     await interaction.editReply({ embeds: [embed] });
   } catch (error) {
     logger.error(`Błąd /warnings: ${error}`);
     await interaction.editReply({
-      embeds: [createErrorEmbed('Wystąpił błąd podczas sprawdzania ostrzeżeń.')],
+      embeds: [createErrorEmbed(messages.checkWarningsError)],
     });
   }
 }
 
 const WarnHelpers = {
-  formatWarningList: (warnings: GetWarningsData['warnings']): string => {
+  formatWarningList: (warnings: GetWarningsData['warnings'], lang: Lang): string => {
+    const messages = moderationMessages[lang];
     return warnings
       .map(
         (warning, index) => {
           const moderator = warning.moderatorId 
             ? `<@${warning.moderatorId}>` 
-            : warning.moderator || 'Nieznany';
-          return `**⏱️ ${warning.date.toLocaleString()}**\nID ostrzeżenia (**${
-            index + 1
-          }**) - Moderator: ${moderator}\n\`${warning.reason}\``;
+            : warning.moderator || messages.unknownModerator;
+          return messages.warningListEntry(warning.date.toLocaleString(lang === 'en' ? intlLocale(lang) : undefined), index + 1, moderator, warning.reason);
         }
       )
       .join('\n\n');
@@ -99,17 +105,19 @@ function createWarningsEmbed(
   warningCount: number,
   warnings: GetWarningsData['warnings'],
   userTag: string,
-  avatarURL: string
+  avatarURL: string,
+  lang: Lang
 ): EmbedBuilder {
+  const messages = moderationMessages[lang];
   const embed = createBaseEmbed({
     color: COLORS.WARNINGS_LIST,
-    title: `Liczba ostrzeżeń - ${targetUser.tag}: ${warningCount}`,
-    footerText: `Na życzenie ${userTag}`,
+    title: messages.warningCount(targetUser.tag, warningCount),
+    footerText: messages.requestedBy(userTag),
     footerIcon: avatarURL,
   });
 
   if (warnings && warnings.length > 0) {
-    embed.setDescription(WarnHelpers.formatWarningList(warnings));
+    embed.setDescription(WarnHelpers.formatWarningList(warnings, lang));
   }
 
   return embed;

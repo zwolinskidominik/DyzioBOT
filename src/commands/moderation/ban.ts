@@ -1,3 +1,6 @@
+import { DEFAULT_LANG } from '../../i18n';
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { moderationMessages } from '../../i18n/messages/moderation';
 import {
   SlashCommandBuilder,
   PermissionFlagsBits,
@@ -43,13 +46,18 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
   const guild: Guild = interaction.guild!;
   const errorEmbed = createModErrorEmbed('', guild.name);
 
+  let lang = DEFAULT_LANG;
+  let messages = moderationMessages[lang];
   try {
     await interaction.deferReply();
+    lang = await getGuildLanguage(interaction.guildId);
+    messages = moderationMessages[lang];
 
     const access = await checkCommandAccess({
       guildId: guild.id,
       member: interaction.member as GuildMember,
       commandKey: 'ban',
+      lang,
       requiredPermission: PermissionFlagsBits.BanMembers,
     });
     if (!access.allowed) {
@@ -67,7 +75,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
       targetMember = await guild.members.fetch(targetUserId);
     } catch {
       await interaction.editReply({
-        embeds: [errorEmbed.setDescription('**Nie można znaleźć użytkownika na serwerze.**')],
+        embeds: [errorEmbed.setDescription(messages.memberNotFound)],
       });
       return;
     }
@@ -75,13 +83,13 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
     if (!guild.members.me) {
       await interaction.editReply({
         embeds: [
-          errorEmbed.setDescription('**Wystąpił błąd podczas sprawdzania uprawnień bota.**'),
+          errorEmbed.setDescription(messages.botPermissionError),
         ],
       });
       return;
     }
 
-    const failMessage = getModFailMessage(targetMember, interaction.member as GuildMember, guild.members.me, 'ban');
+    const failMessage = getModFailMessage(targetMember, interaction.member as GuildMember, guild.members.me, 'ban', lang);
     if (failMessage) {
       await interaction.editReply({
         embeds: [errorEmbed.setDescription(`**${failMessage}**`)],
@@ -95,11 +103,11 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
       try {
         await targetUser.send({
           embeds: [createBaseEmbed({
-            title: '🚫 Zostałeś zbanowany',
+            title: messages.bannedDm,
             description:
-              `**Serwer:** ${guild.name}\n` +
-              `**Powód:** ${reason}\n` +
-              `**Moderator:** <@${interaction.user.id}>`,
+              messages.dmServer(guild.name) +
+              messages.dmReason(reason) +
+              messages.dmModerator(interaction.user.id),
             color: COLORS.ERROR,
           })],
         });
@@ -131,14 +139,16 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
       interaction.user,
       interaction.guild!.iconURL(),
       interaction.guild!.name,
-      reason
+      reason,
+      undefined,
+      lang
     );
 
     await interaction.editReply({ embeds: [successEmbed] });
   } catch (error) {
     logger.error(`Wystąpił błąd podczas banowania użytkownika: ${error}`);
     await interaction.editReply({
-      embeds: [errorEmbed.setDescription('**Wystąpił błąd podczas banowania.**')],
+      embeds: [errorEmbed.setDescription(messages.banError)],
     });
   }
 }

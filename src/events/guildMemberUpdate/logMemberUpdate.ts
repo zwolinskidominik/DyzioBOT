@@ -1,7 +1,9 @@
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { logMessages } from '../../i18n/messages/logs';
 import { GuildMember, Client, AuditLogEvent, AuditLogChange } from 'discord.js';
 import { sendLog, moderatorField } from '../../utils/logHelpers';
 import { getModerator, getAuditLogEntry } from '../../utils/auditLogHelpers';
-import { formatDurationPl } from '../../utils/moderationHelpers';
+import { formatDuration } from '../../utils/moderationHelpers';
 import logger from '../../utils/logger';
 
 /** Audit log entry dla timeoutu bywa dostępny z opóźnieniem - szersze okno niż domyślne 5s, żeby moderator nie ginął. */
@@ -18,6 +20,8 @@ export default async function run(
   client: Client
 ): Promise<void> {
   try {
+    const lang = await getGuildLanguage(newMember.guild.id);
+    const messages = logMessages[lang];
     const ctx = { userId: newMember.id, member: newMember };
 
     if (oldMember.communicationDisabledUntil !== newMember.communicationDisabledUntil) {
@@ -32,7 +36,7 @@ export default async function run(
         const durationMs = newMember.communicationDisabledUntil.getTime() - Date.now();
         await sendLog(client, newMember.guild.id, 'memberTimeout', {
           title: null,
-          description: `**🔇 <@${newMember.id}> został wyciszony na czas ${formatDurationPl(durationMs)}.**`,
+          description: messages.timeoutApplied(newMember.id, formatDuration(durationMs, lang)),
           fields: moderator ? [moderatorField(moderator.id)] : [],
           authorName: newMember.user.tag,
           authorIcon: newMember.user.displayAvatarURL({ size: 64 }),
@@ -41,7 +45,7 @@ export default async function run(
       } else {
         await sendLog(client, newMember.guild.id, 'memberTimeout', {
           title: null,
-          description: `**🔊 Usunięto timeout dla <@${newMember.id}>.**`,
+          description: messages.timeoutRemoved(newMember.id),
           fields: moderator ? [moderatorField(moderator.id)] : [],
           authorName: newMember.user.tag,
           authorIcon: newMember.user.displayAvatarURL({ size: 64 }),
@@ -63,18 +67,18 @@ export default async function run(
 
       await sendLog(client, newMember.guild.id, 'memberNicknameChange', {
         title: null,
-        description: `**📝 <@${newMember.id}> zmienił pseudonim.**`,
+        description: messages.nicknameChanged(newMember.id),
         authorName: newMember.user.tag,
         authorIcon: newMember.user.displayAvatarURL({ size: 64 }),
         fields: [
           {
-            name: 'Stary',
-            value: oldNick || '*Brak*',
+            name: messages.previous,
+            value: oldNick || messages.noneItalic,
             inline: true,
           },
           {
-            name: 'Nowy',
-            value: newNick || '*Brak*',
+            name: messages.current,
+            value: newNick || messages.noneItalic,
             inline: true,
           },
         ],
@@ -98,9 +102,9 @@ export default async function run(
       for (const role of addedRoles.values()) {
         await sendLog(client, newMember.guild.id, 'memberRoleAdd', {
           title: null,
-          description: `**➕ Rola użytkownika <@${newMember.id}> została zaktualizowana.**`,
+          description: messages.memberRoleAdded(newMember.id),
           fields: [
-            { name: 'Role', value: `✅ <@&${role.id}>`, inline: false },
+            { name: messages.roles, value: `✅ <@&${role.id}>`, inline: false },
             ...(roleModerator ? [moderatorField(roleModerator.id)] : []),
           ],
           authorName: newMember.user.tag,
@@ -111,9 +115,9 @@ export default async function run(
       for (const role of removedRoles.values()) {
         await sendLog(client, newMember.guild.id, 'memberRoleRemove', {
           title: null,
-          description: `**➖ Rola użytkownika <@${newMember.id}> została zaktualizowana.**`,
+          description: messages.memberRoleRemoved(newMember.id),
           fields: [
-            { name: 'Role', value: `❌ <@&${role.id}>`, inline: false },
+            { name: messages.roles, value: `❌ <@&${role.id}>`, inline: false },
             ...(roleModerator ? [moderatorField(roleModerator.id)] : []),
           ],
           authorName: newMember.user.tag,
