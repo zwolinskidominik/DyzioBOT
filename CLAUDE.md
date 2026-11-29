@@ -1,6 +1,8 @@
 # CLAUDE.md — Deezy Bot (DeezyBOT)
 
 > Czytaj NA POCZĄTKU każdej sesji. Pełna dokumentacja: `docs/` · Master ref: `AGENTS.md`
+>
+> **Przekazywanie pracy między agentami:** na start przeczytaj `docs/handoff/CURRENT_TASK.md` (bieżące zadanie i następny krok), `DECISIONS.md` i `PROJECT_CONTEXT.md`; na koniec sesji zaktualizuj je według `docs/handoff/README.md`. Ten plik obowiązuje także innych agentów (ChatGPT/Codex) - `AGENTS.md` do niego odsyła.
 
 ---
 

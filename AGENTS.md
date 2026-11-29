@@ -6,6 +6,16 @@
 
 ---
 
+## SEKCJA 00 — PRZEKAZYWANIE PRACY MIĘDZY AGENTAMI (START I KONIEC KAŻDEJ SESJI)
+
+Nad repo pracują na zmianę różni agenci (Claude Cowork, ChatGPT/Codex, Copilot). Wspólną pamięcią
+jest `docs/handoff/` - przeczytaj `docs/handoff/README.md` i postępuj według niego:
+
+- **na start:** `CLAUDE.md` → `docs/handoff/CURRENT_TASK.md` → `DECISIONS.md` → `PROJECT_CONTEXT.md`, potem `git log -10 --oneline`;
+- **na koniec:** zaktualizuj `CURRENT_TASK.md` (stan + jeden następny krok + wpis w dzienniku), nowe ustalenia do `DECISIONS.md`, zmiany produkcji do `PROJECT_CONTEXT.md`, zrobione punkty w `ROADMAP.md`.
+
+Twarde zasady (bezpieczeństwo, wzorce, zakazy, commity, changelog) są w `CLAUDE.md` - obowiązują każdego agenta, nie tylko Claude.
+
 ## SEKCJA 0 — HIERARCHIA DOKUMENTÓW
 
 | Dokument | Przeznaczenie | Kiedy czytać |
