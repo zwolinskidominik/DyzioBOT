@@ -16,3 +16,8 @@ Ostatni wysłany wpis: 22.11.2026 (zmiany z 31.10 i 21.11).
 ## Wdrożone 26.11.2026 (do zbiorczego wpisu)
 
 - Panel → Moderacja: historia kar pokazuje domyślnie 15 pozycji na stronę (do wyboru 15, 30, 50), a kroki drabinki kar mają nową ramkę w kolorze kary. / Dashboard → Moderation: the punishment history shows 15 entries per page by default (15, 30 or 50), and warn ladder steps have a new frame in the punishment color.
+
+## Deployed 30.11.2026
+
+- Na serwerach z językiem English Deezy wysyła po angielsku odpowiedzi moderacji, powiadomienia o karach, wpisy Anti-Spam i logi zdarzeń. Podgląd logów w panelu korzysta z języka ustawionego dla bota. / On servers with English selected, Deezy sends moderation replies, punishment notifications, Anti-Spam entries, and event logs in English. The dashboard log preview follows the bot language.
+- Na serwerach z językiem English Deezy obsługuje po angielsku tickety i ich transkrypcje, powitania i pożegnania, poziomy i `/xp`, giveaway, sugestie, urodziny, zaproszenia, kanały tymczasowe, statystyki miesięczne oraz Server Wrapped. Podglądy tych modułów w panelu, tam gdzie są dostępne, korzystają z języka bota. / On servers with English selected, Deezy now supports English tickets and transcripts, greetings and farewells, levels and `/xp`, giveaways, suggestions, birthdays, invite tracking, temporary channels, monthly stats, and Server Wrapped. Dashboard previews use the bot language where available.
