@@ -1,6 +1,26 @@
 import { defineMessages } from "../config";
 
-/** Giveaway (/[guildId]/giveaway). Treść wiadomości w podglądzie zostaje po polsku, tak jak wysyła ją bot. */
+export const giveawayPreviewMessages = defineMessages({
+  pl: {
+    prize: "Nitro (1 miesiąc)",
+    ends: "Koniec: za 2 dni",
+    winners: "Zwycięzcy: 1",
+    multipliers: "Mnożniki:",
+    unknownRole: "nieznana rola",
+    join: "Dołącz do konkursu (100%)",
+    entries: "Lista (0)",
+  },
+  en: {
+    prize: "Nitro (1 month)",
+    ends: "Ends: in 2 days",
+    winners: "Winners: 1",
+    multipliers: "Multipliers:",
+    unknownRole: "unknown role",
+    join: "Join giveaway (100%)",
+    entries: "List (0)",
+  },
+});
+
 export const giveawayMessages = defineMessages({
   pl: {
     title: "Giveaway",

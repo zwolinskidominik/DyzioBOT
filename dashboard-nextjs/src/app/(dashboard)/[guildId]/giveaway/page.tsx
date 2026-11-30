@@ -12,10 +12,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/error-state";
 import { SlideIn } from "@/components/ui/animated";
 import { fetchWithAuth } from "@/lib/fetchWithAuth";
+import { fetchGuildBotLanguage } from "@/lib/guildBotLanguage";
 import { fetchGuildData } from "@/lib/cache";
 import { useDirtyState } from "@/components/DirtyStateProvider";
 import { useLang, useMessages } from "@/i18n/LanguageProvider";
-import { giveawayMessages } from "@/i18n/messages/giveaway";
+import { giveawayMessages, giveawayPreviewMessages } from "@/i18n/messages/giveaway";
+import { DEFAULT_LANG, type Lang } from "@/i18n/config";
 import { commonMessages } from "@/i18n/messages/common";
 import { cn } from "@/lib/utils";
 
@@ -83,6 +85,8 @@ export default function GiveawayPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [roles, setRoles] = useState<Role[]>([]);
+  const [botLang, setBotLang] = useState<Lang>(DEFAULT_LANG);
+  const preview = giveawayPreviewMessages[botLang];
   const [addRoleOpen, setAddRoleOpen] = useState(false);
 
   const DEFAULT_CONFIG: GiveawayConfig = {
@@ -99,19 +103,24 @@ export default function GiveawayPage() {
   const [order, setOrder] = useState<string[]>([]);
 
   useEffect(() => {
+    let active = true;
     const fetchData = async () => {
       try {
         setLoading(true);
 
-        const [rolesData, configResponse] = await Promise.all([
+        const [rolesData, configResponse, language] = await Promise.all([
           fetchGuildData<Role[]>(guildId, "roles", `/api/discord/guild/${guildId}/roles`),
           fetchWithAuth(`/api/guild/${guildId}/giveaway/config`),
+          fetchGuildBotLanguage(guildId),
         ]);
 
+        if (!active) return;
+        setBotLang(language);
         setRoles(rolesData.filter((r) => r.id !== guildId && r.name !== "@everyone"));
 
         if (configResponse.ok) {
           const data = await configResponse.json();
+          if (!active) return;
           const nextConfig: GiveawayConfig = {
             guildId,
             enabled: data.enabled ?? false,
@@ -123,15 +132,17 @@ export default function GiveawayPage() {
           setOrder(sortRoleIds(nextConfig.roleMultipliers));
         }
       } catch (fetchError) {
+        if (!active) return;
         console.error("Error loading giveaway config:", fetchError);
         setError(t.loadError);
         toast.error(m.loadErrorShort);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     if (guildId) void fetchData();
+    return () => { active = false; };
   }, [guildId]);
 
   const handleSave = useCallback(async () => {
@@ -459,21 +470,21 @@ export default function GiveawayPage() {
                           Bot
                         </span>
                       </p>
-                      <p className="text-sm font-bold text-white">🎁 Nitro Classic (1 miesiąc)</p>
-                      <p className="text-sm text-[#dbdee1]">Kliknij 🎉 aby wziąć udział!</p>
-                      <p className="text-xs text-[#9aa2b8]">Koniec: za 2 dni · Zwycięzców: 1</p>
+                      <p className="text-sm font-bold text-white">{preview.prize}</p>
 
                       {sortedMultipliers.length > 0 ? (
                         <div className="space-y-1 pt-1.5">
-                          <p className="text-[10px] font-bold uppercase tracking-wide text-[#8d94a8]">Bonusowe wpisy:</p>
+                          <p className="text-[10px] font-bold uppercase tracking-wide text-[#8d94a8]">
+                            {preview.multipliers}
+                          </p>
                           {sortedMultipliers.map((m) => {
                             const role = getRole(m.roleId);
                             return (
                               <p key={m.roleId} className="text-xs text-[#c4cad8]">
                                 <span className="font-medium" style={{ color: roleColorHex(role?.color ?? 0) }}>
-                                  @{role?.name ?? "nieznana rola"}
+                                  @{role?.name ?? preview.unknownRole}
                                 </span>
-                                {" → "}{formatMultiplier(m.multiplier)} wpisów
+                                {" ×"}{m.multiplier}
                               </p>
                             );
                           })}
@@ -484,16 +495,14 @@ export default function GiveawayPage() {
                         <p className="pt-1.5 text-xs italic text-[#9aa2b8]">{config.additionalNote}</p>
                       ) : null}
 
-                      <div className="pt-1.5">
-                        <span
-                          className="inline-flex items-center gap-1.5 px-1.5 py-1 text-xs text-[#c4cad8]"
-                          style={{
-                            backgroundColor: "rgba(255,255,255,0.06)",
-                            border: "1px solid transparent",
-                            borderRadius: "0.5rem",
-                          }}
-                        >
-                          🎉 <span>47</span>
+                      <p className="text-xs text-[#9aa2b8]">{preview.ends} · {preview.winners}</p>
+
+                      <div className="flex flex-wrap gap-1.5 pt-1.5">
+                        <span className="rounded bg-[#4e5058] px-2 py-1 text-xs text-white">
+                          🎉 {preview.join}
+                        </span>
+                        <span className="rounded bg-[#4e5058] px-2 py-1 text-xs text-white">
+                          📋 {preview.entries}
                         </span>
                       </div>
                     </div>
