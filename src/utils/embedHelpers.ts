@@ -1,3 +1,5 @@
+import { DEFAULT_LANG, type Lang } from '../i18n';
+import { suggestionMessages } from '../i18n/messages/suggestions';
 import { EmbedBuilder, ColorResolvable } from 'discord.js';
 import { IBaseEmbedOptions } from '../interfaces/Embed';
 import { getBotConfig } from '../config/bot';
@@ -39,18 +41,20 @@ export function formatResults(
   botId: string,
   upvotes: string[] = [],
   downvotes: string[] = [],
-  format: SuggestionVotingFormat = 'bar'
+  format: SuggestionVotingFormat = 'bar',
+  lang: Lang = DEFAULT_LANG
 ): string {
+  const messages = suggestionMessages[lang];
   const total = upvotes.length + downvotes.length;
   const upP = total ? (upvotes.length / total) * 100 : 0;
   const downP = total ? (downvotes.length / total) * 100 : 0;
 
   if (format === 'counts') {
-    return `👍 ${upvotes.length} głosów na tak • 👎 ${downvotes.length} głosów na nie`;
+    return messages.resultCounts(upvotes.length, downvotes.length);
   }
 
   if (format === 'percent') {
-    return `👍 ${upP.toFixed(1)}% na tak • 👎 ${downP.toFixed(1)}% na nie`;
+    return messages.resultPercent(upP.toFixed(1), downP.toFixed(1));
   }
 
   const {
@@ -67,7 +71,7 @@ export function formatResults(
     suggestionPB.me.repeat(empty) +
     (filled === length ? suggestionPB.rf : suggestionPB.re);
 
-  return `👍 ${upvotes.length} głosów na tak (${upP.toFixed(1)}%) • 👎 ${downvotes.length} głosów na nie (${downP.toFixed(1)}%)\n${bar}`;
+  return messages.resultBar(upvotes.length, upP.toFixed(1), downvotes.length, downP.toFixed(1), bar);
 }
 
 export function formatWarnBar(botId: string, count: number): string {
