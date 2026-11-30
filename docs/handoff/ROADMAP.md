@@ -4,7 +4,6 @@ Kolejność = priorytet. Odhaczaj `[x]` i dopisuj datę.
 
 ## Blokuje wypuszczenie
 
-- [ ] **Angielska wersja - etap 2: moduły admina.** Po kolei, każdy moduł osobny commit: moderacja i logi (razem z podglądami w `dashboard-nextjs/.../logs/page.tsx`), tickety, powitania, poziomy (karta rangi), giveaway, sugestie, urodziny, invite tracker, kanały tymczasowe, statystyki miesięczne, Wrapped. Słowniki w `src/i18n/messages/*.ts` + wpis w `src/i18n/catalogs.ts`.
 - [ ] **Weryfikacja bota u Discorda** (obowiązkowa od 100 serwerów, wniosek od 75) + wnioski o intenty Server Members i Message Content z uzasadnieniem.
 - [ ] **Prywatność repo** - decyzja: repo prywatne albo wyczyszczenie historii z uploadów użytkowników.
 
@@ -24,6 +23,7 @@ Kolejność = priorytet. Odhaczaj `[x]` i dopisuj datę.
 
 ## Zrobione (ostatnie)
 
+- [x] 2026-11-30 Angielska wersja - etap 2: moderacja, Anti-Spam, logi i ich podgląd, tickety, powitania, poziomy i karty rankingowe, giveaway, sugestie, urodziny, invite tracker, kanały tymczasowe, statystyki miesięczne i Server Wrapped (PR #2 i #3)
 - [x] 2026-11-28 Moduł „Wróżby” w dashboardzie, `/fortune` na GameZone
 - [x] 2026-11-27 `/mc-stats`, `/mc-top` (kod gotowy; dane czekają na uprawnienie maszyny - patrz `CURRENT_TASK.md`)
 - [x] 2026-11-24 Lista modów pod tajnym linkiem
