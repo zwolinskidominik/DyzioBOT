@@ -1,3 +1,5 @@
+import { monthlyStatsMessages, getMonthlyStatsMonth } from '../../i18n/messages/monthlyStats';
+import { getGuildLanguage } from '../../i18n/guildLanguage';
 import { Client, TextChannel, ActionRowBuilder, ButtonBuilder, ButtonStyle, AttachmentBuilder } from 'discord.js';
 import cron from 'node-cron';
 import { CRON } from '../../config/constants/cron';
@@ -6,7 +8,6 @@ import {
   getConfig,
   generateCombinedLeaderboard,
   getMonthString,
-  MONTH_NAMES,
 } from '../../services/monthlyStatsService';
 import { MonthlyTopkaCardV3, TopkaV3Entry } from '../../utils/canvasMonthlyTopkaCardV3';
 
@@ -32,11 +33,13 @@ export default function run(client: Client) {
 
         const channel = guild.channels.cache.get(config.channelId!) as TextChannel | undefined;
         if (!channel?.send) continue;
+        const lang = await getGuildLanguage(guild.id);
+        const messages = monthlyStatsMessages[lang];
 
         const now = new Date();
         const monthStr = getMonthString(now, 1);
         const [year, monthNum] = monthStr.split('-');
-        const monthName = toSentenceCase(MONTH_NAMES[monthNum] || 'Nieznany');
+        const monthName = toSentenceCase(getMonthlyStatsMonth(monthNum, lang));
         const topCount = Math.min(config.topCount, MAX_TOP_COUNT);
 
         const lbResult = await generateCombinedLeaderboard(
@@ -59,7 +62,7 @@ export default function run(client: Client) {
 
             return {
               userId: r.userId,
-              username: user?.username ?? 'Nieznany użytkownik',
+              username: user?.username ?? messages.unknownUser,
               avatarURL:
                 user?.displayAvatarURL({ extension: 'png', size: 128 }) ??
                 'https://cdn.discordapp.com/embed/avatars/0.png',
@@ -74,6 +77,7 @@ export default function run(client: Client) {
           guildName: guild.name,
           guildIconURL: guild.iconURL({ extension: 'png', size: 128 }),
           monthName,
+          lang,
           year,
           totalMessages,
           totalVoiceMinutes,
@@ -89,13 +93,13 @@ export default function run(client: Client) {
         const buttons = new ActionRowBuilder<ButtonBuilder>().addComponents(
           new ButtonBuilder()
             .setCustomId(`monthly_stats:details:${monthStr}`)
-            .setLabel('Twoje statystyki')
+            .setLabel(messages.detailsButton)
             .setEmoji('📊')
             .setStyle(ButtonStyle.Primary),
         );
 
         await channel.send({
-          content: `# 📊 TOPKA ${MONTH_NAMES[monthNum] || 'NIEZNANY'} ${year}`,
+          content: messages.heading(getMonthlyStatsMonth(monthNum, lang), year),
           files: [attachment],
           components: [buttons],
         });

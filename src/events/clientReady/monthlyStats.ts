@@ -1,3 +1,6 @@
+import { monthlyStatsMessages, getMonthlyStatsMonth } from '../../i18n/messages/monthlyStats';
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { intlLocale } from '../../i18n';
 import { Client, TextChannel, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import cron from 'node-cron';
 import { CRON } from '../../config/constants/cron';
@@ -11,7 +14,6 @@ import {
   getTrendEmoji,
   formatVoiceTime,
   getMonthString,
-  MONTH_NAMES,
 } from '../../services/monthlyStatsService';
 
 /**
@@ -34,6 +36,8 @@ export default function run(client: Client) {
         
         const channel = guild.channels.cache.get(config.channelId!) as TextChannel | undefined;
         if (!channel?.send) continue;
+        const lang = await getGuildLanguage(guild.id);
+        const messages = monthlyStatsMessages[lang];
         
         const botCfg = getBotConfig(guild.client.user.id);
         const emojis = botCfg.emojis.monthlyStats;
@@ -41,7 +45,7 @@ export default function run(client: Client) {
         const now = new Date();
         const monthStr = getMonthString(now, 1);
         const [year, monthNum] = monthStr.split('-');
-        const monthName = MONTH_NAMES[monthNum] || 'NIEZNANY';
+        const monthName = getMonthlyStatsMonth(monthNum, lang);
         
         const lbResult = await generateLeaderboard(guild.id, monthStr, config.topCount);
         if (!lbResult.ok) continue;
@@ -53,24 +57,24 @@ export default function run(client: Client) {
         
         const prevMonthStr = getMonthString(now, 2);
         
-        let message = `# 📊 TOPKA ${monthName} ${year}\n\n`;
+        let message = messages.headingLine(monthName, year);
         
         if (topMessages.length > 0) {
-          message += `**Liczba wiadomości napisanych w tym miesiącu:**\n`;
-          message += `## ${totalMessages.toLocaleString('pl-PL')} ✉️\n\n`;
-          message += `### TOP ${config.topCount} użytkowników na kanałach tekstowych\n`;
+          message += messages.monthlyMessages;
+          message += `## ${totalMessages.toLocaleString(intlLocale(lang))} ✉️\n\n`;
+          message += messages.topText(config.topCount);
           
           for (let i = 0; i < topMessages.length; i++) {
             const stat = topMessages[i];
             const prevRank = await getUserRank(guild.id, stat.userId, prevMonthStr, 'messages');
             const isNew_ = await isNewUser(guild.id, stat.userId);
             const emoji = getTrendEmoji(i + 1, prevRank, isNew_, emojis);
-            message += `${emoji} <@${stat.userId}> - ${stat.messageCount.toLocaleString('pl-PL')} ✉️\n`;
+            message += `${emoji} <@${stat.userId}> - ${stat.messageCount.toLocaleString(intlLocale(lang))} ✉️\n`;
           }
         }
         
         if (topVoice.length > 0) {
-          message += `\n### TOP ${config.topCount} użytkowników na kanałach głosowych\n`;
+          message += messages.topVoice(config.topCount);
           
           for (let i = 0; i < topVoice.length; i++) {
             const stat = topVoice[i];
@@ -86,7 +90,7 @@ export default function run(client: Client) {
         const buttons = new ActionRowBuilder<ButtonBuilder>().addComponents(
           new ButtonBuilder()
             .setCustomId(`monthly_stats:details:${monthStr}`)
-            .setLabel('Twoje statystyki')
+            .setLabel(messages.detailsButton)
             .setEmoji('📊')
             .setStyle(ButtonStyle.Primary)
         );

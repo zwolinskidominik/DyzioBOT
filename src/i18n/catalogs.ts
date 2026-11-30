@@ -12,6 +12,7 @@ import { inviteTrackerMessages } from './messages/inviteTracker';
 import { tempChannelMessages } from './messages/tempChannels';
 import { ticketMessages } from './messages/tickets';
 import { giveawayMessages } from './messages/giveaway';
+import { monthlyStatsMessages } from './messages/monthlyStats';
 import { antiSpamMessages } from './messages/antiSpam';
 
 /**
@@ -33,4 +34,5 @@ export const ALL_CATALOGS: Record<string, Messages<unknown>> = {
   tempChannels: tempChannelMessages,
   tickets: ticketMessages,
   giveaway: giveawayMessages,
+  monthlyStats: monthlyStatsMessages,
 };
