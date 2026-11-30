@@ -244,7 +244,7 @@ describe('xp command', () => {
 
     await run({ interaction, client: interaction.client });
 
-    expect(mockSetXp).toHaveBeenCalledWith(interaction.guildId, 'u1', 1000);
+    expect(mockSetXp).toHaveBeenCalledWith(interaction.guildId, 'u1', 1000, 'pl');
     expect(mockFlush).toHaveBeenCalled();
     expect(interaction.editReply).toHaveBeenCalledWith(expect.objectContaining({
       content: expect.stringContaining('1000'),
@@ -262,7 +262,7 @@ describe('xp command', () => {
 
     await run({ interaction, client: interaction.client });
 
-    expect(mockSetLevel).toHaveBeenCalledWith(interaction.guildId, 'u1', 10);
+    expect(mockSetLevel).toHaveBeenCalledWith(interaction.guildId, 'u1', 10, 'pl');
     expect(mockFlush).toHaveBeenCalled();
     expect(interaction.editReply).toHaveBeenCalledWith(expect.objectContaining({
       content: expect.stringContaining('10'),
