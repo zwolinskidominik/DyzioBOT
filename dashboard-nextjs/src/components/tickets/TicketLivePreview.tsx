@@ -115,7 +115,7 @@ export function DropdownOptionPreview({ type }: { type: TicketTypeDraft }) {
 }
 
 /** Live, illustrative preview of the Discord welcome message a ticket type will produce when a ticket is created. */
-export function TicketLivePreview({ type }: { type: TicketTypeDraft }) {
+export function TicketLivePreview({ type, botLanguage = 'pl' }: { type: TicketTypeDraft; botLanguage?: 'pl' | 'en' }) {
   const [timestamp, setTimestamp] = useState<string | null>(null);
   const { lang } = useLang();
   const m = useMessages(commonMessages).module;
@@ -125,7 +125,9 @@ export function TicketLivePreview({ type }: { type: TicketTypeDraft }) {
     setTimestamp(m.todayAt(now.toLocaleTimeString(lang === "en" ? "en-US" : "pl-PL", { hour: "2-digit", minute: "2-digit" })));
   }, [lang, m]);
 
-  const description = (type.description || "Witaj {user}!").replace(/\{user\}/g, "@Użytkownik");
+  const en = botLanguage === 'en';
+  const description = (type.description || (en ? 'Welcome, {user}!' : 'Witaj {user}!'))
+    .replace(/\{user\}/g, en ? '@ExampleUser' : '@Użytkownik');
 
   return (
     <div className="rounded-md bg-[#313338] p-4">
@@ -147,7 +149,7 @@ export function TicketLivePreview({ type }: { type: TicketTypeDraft }) {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1 space-y-2">
                 <p className="text-sm font-semibold text-white/90">
-                  {type.name || "Nowy typ ticketa"}
+                  {type.name || (en ? 'New ticket type' : 'Nowy typ ticketa')}
                 </p>
                 <p className="whitespace-pre-wrap text-xs text-[#c4cad8]">{description}</p>
               </div>
@@ -169,8 +171,8 @@ export function TicketLivePreview({ type }: { type: TicketTypeDraft }) {
           </div>
 
           <div className="flex flex-wrap gap-1.5 pt-0.5">
-            <span className="rounded-md bg-[#3b82f6] px-2.5 py-1 text-xs font-medium text-white">Zajmij zgłoszenie</span>
-            <span className="rounded-md bg-[#da373c] px-2.5 py-1 text-xs font-medium text-white">Zamknij zgłoszenie</span>
+            <span className="rounded-md bg-[#3b82f6] px-2.5 py-1 text-xs font-medium text-white">{en ? 'Claim ticket' : 'Zajmij zgłoszenie'}</span>
+            <span className="rounded-md bg-[#da373c] px-2.5 py-1 text-xs font-medium text-white">{en ? 'Close ticket' : 'Zamknij zgłoszenie'}</span>
           </div>
         </div>
       </div>

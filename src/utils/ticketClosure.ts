@@ -1,3 +1,5 @@
+import { ticketMessages } from '../i18n/messages/tickets';
+import { getGuildLanguage } from '../i18n/guildLanguage';
 import { AttachmentBuilder, TextChannel } from 'discord.js';
 import { closeTicket, getTranscriptDestination } from '../services/ticketService';
 import { buildTranscriptBuffer } from './ticketTranscript';
@@ -36,11 +38,13 @@ async function sendTranscript(
   const logChannel = channel.guild.channels.cache.get(transcriptChannelId);
   if (!logChannel || !logChannel.isTextBased()) return;
 
-  const buffer = await buildTranscriptBuffer(channel);
-  const attachment = new AttachmentBuilder(buffer, { name: `transkrypt-${channel.name}.txt` });
+  const lang = await getGuildLanguage(channel.guild.id);
+  const messages = ticketMessages[lang];
+  const buffer = await buildTranscriptBuffer(channel, lang);
+  const attachment = new AttachmentBuilder(buffer, { name: messages.transcriptFilename(channel.name) });
 
   await logChannel.send({
-    content: `📄 Transkrypt zamkniętego ticketu **#${channel.name}** - ${reason}`,
+    content: messages.closedTranscript(channel.name, reason),
     files: [attachment],
   });
 }

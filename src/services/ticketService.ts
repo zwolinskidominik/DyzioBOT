@@ -1,3 +1,5 @@
+import { ticketMessages } from '../i18n/messages/tickets';
+import { DEFAULT_LANG, type Lang } from '../i18n';
 import mongoose from 'mongoose';
 import { ServiceResult, ok, fail } from '../types/serviceResult';
 import { TicketConfigModel } from '../models/TicketConfig';
@@ -97,25 +99,27 @@ export async function validateTicketCreation(
   typeId: string,
   userId: string,
   username: string,
+  lang: Lang = DEFAULT_LANG,
 ): Promise<ServiceResult<ValidateTicketData>> {
+  const messages = ticketMessages[lang];
   const config = await TicketConfigModel.findOne({ guildId });
   if (!config || !config.categoryId) {
     return fail(
       'NO_CONFIG',
-      'Brak konfiguracji systemu ticketów. Skonfiguruj go w panelu administracyjnym.',
+      messages.notConfigured,
     );
   }
 
   if (!config.enabled) {
     return fail(
       'DISABLED',
-      'System ticketów jest obecnie wyłączony na tym serwerze.',
+      messages.disabled,
     );
   }
 
   const typeInfo = config.types.find((t) => t.id === typeId);
   if (!typeInfo) {
-    return fail('INVALID_TYPE', 'Nieznany rodzaj ticketa.');
+    return fail('INVALID_TYPE', messages.unknownType);
   }
 
   const maxOpenPerUser = config.automation?.maxOpenPerUser ?? 0;
@@ -124,7 +128,7 @@ export async function validateTicketCreation(
     if (openCount >= maxOpenPerUser) {
       return fail(
         'LIMIT_REACHED',
-        `Masz już otwarte ${openCount} ${openCount === 1 ? 'zgłoszenie' : 'zgłoszenia'} na tym serwerze - zamknij je, zanim utworzysz kolejne (limit: ${maxOpenPerUser}).`,
+        messages.limitReached(openCount, openCount === 1 ? messages.ticketSingular : messages.ticketPlural, maxOpenPerUser),
       );
     }
   }
@@ -143,10 +147,12 @@ export async function takeTicket(
   channelId: string,
   guildId: string,
   moderatorId: string,
+  lang: Lang = DEFAULT_LANG,
 ): Promise<ServiceResult<TakeTicketData>> {
+  const messages = ticketMessages[lang];
   const existing = await TicketStateModel.findOne({ channelId });
   if (existing?.assignedTo) {
-    return fail('ALREADY_TAKEN', 'To zgłoszenie zostało już zajęte!');
+    return fail('ALREADY_TAKEN', messages.alreadyClaimed);
   }
 
   await TicketStateModel.findOneAndUpdate(

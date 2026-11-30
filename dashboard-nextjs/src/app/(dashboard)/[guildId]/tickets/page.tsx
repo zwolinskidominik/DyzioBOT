@@ -13,6 +13,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { SlideIn } from "@/components/ui/animated";
 import { fetchGuildData } from "@/lib/cache";
 import { fetchWithAuth } from "@/lib/fetchWithAuth";
+import { fetchGuildBotLanguage } from "@/lib/guildBotLanguage";
 import { cn } from "@/lib/utils";
 import { useDirtyState } from "@/components/DirtyStateProvider";
 import { TicketTypeCard } from "@/components/tickets/TicketTypeCard";
@@ -166,6 +167,7 @@ export default function TicketsPage() {
   const m = useMessages(commonMessages).module;
 
   const [loading, setLoading] = useState(true);
+  const [botLanguage, setBotLanguage] = useState<'pl' | 'en'>('pl');
   const [error, setError] = useState<string | null>(null);
   const [deploying, setDeploying] = useState(false);
 
@@ -207,11 +209,13 @@ export default function TicketsPage() {
       try {
         setLoading(true);
 
-        const [channelsData, rolesData, configRes] = await Promise.all([
+        const [channelsData, rolesData, configRes, language] = await Promise.all([
           fetchGuildData<Channel[]>(guildId, "channels", `/api/discord/guild/${guildId}/channels`),
           fetchGuildData<Role[]>(guildId, "roles", `/api/discord/guild/${guildId}/roles`),
           fetchWithAuth(`/api/guild/${guildId}/tickets/config`),
+          fetchGuildBotLanguage(guildId),
         ]);
+        setBotLanguage(language);
 
         setChannels(channelsData);
         setRoles(rolesData);
@@ -746,6 +750,7 @@ export default function TicketsPage() {
       </div>
 
       <TicketTypeDrawer
+        botLanguage={botLanguage}
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
         initialType={editingType}

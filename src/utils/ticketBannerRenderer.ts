@@ -1,3 +1,5 @@
+import { ticketMessages } from '../i18n/messages/tickets';
+import { DEFAULT_LANG, type Lang } from '../i18n';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import * as fs from 'fs/promises';
 import * as path from 'path';
@@ -33,7 +35,8 @@ function resolvePresetFilename(presetId: string | undefined): string {
  * until it fits (and wrapping onto a second line if still too wide at the
  * minimum size). Returns a PNG buffer ready for AttachmentBuilder.
  */
-export async function renderTextBanner(text: string): Promise<Buffer> {
+export async function renderTextBanner(text: string, lang: Lang = DEFAULT_LANG): Promise<Buffer> {
+  const messages = ticketMessages[lang];
   registerProjectFonts();
 
   const base = await loadImage(BANNER_BASE_PATH);
@@ -49,7 +52,7 @@ export async function renderTextBanner(text: string): Promise<Buffer> {
   const maxFontSize = Math.round(height * 0.22);
   const minFontSize = Math.round(height * 0.09);
 
-  const safeText = (text || '').trim().slice(0, 80) || 'Nowy ticket';
+  const safeText = (text || '').trim().slice(0, 80) || messages.newTicket;
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -101,14 +104,14 @@ export async function renderTextBanner(text: string): Promise<Buffer> {
  * either generating text-over-image or reading a bundled preset file.
  * Returns null when the type is configured with no banner ("none").
  */
-export async function getTicketBannerAttachment(type: ITicketType): Promise<TicketBannerAttachment | null> {
+export async function getTicketBannerAttachment(type: ITicketType, lang: Lang = DEFAULT_LANG): Promise<TicketBannerAttachment | null> {
   if (type.banner?.mode === 'none') {
     return null;
   }
 
   if (type.banner?.mode === 'text') {
     try {
-      const buffer = await renderTextBanner(type.banner.text ?? type.name);
+      const buffer = await renderTextBanner(type.banner.text ?? type.name, lang);
       return { buffer, filename: `banner-${type.id}.png` };
     } catch (err) {
       logger.warn(`[TICKET BANNER] Nie udało się wygenerować bannera tekstowego dla typu ${type.id}: ${err}`);

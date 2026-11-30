@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/error-state";
 import { fetchGuildData } from "@/lib/cache";
 import { fetchWithAuth } from "@/lib/fetchWithAuth";
+import { fetchGuildBotLanguage } from "@/lib/guildBotLanguage";
 import { SlideIn } from "@/components/ui/animated";
 import EmbedColorPicker from "@/components/EmbedColorPicker";
 import { useDirtyState } from "@/components/DirtyStateProvider";
@@ -325,16 +326,14 @@ function LogsPageContent() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [channelsData, configRes, generalSettings] = await Promise.all([
+      const [channelsData, configRes, language] = await Promise.all([
         fetchGuildData<Channel[]>(guildId, 'channels', `/api/discord/guild/${guildId}/channels`),
         fetchWithAuth(`/api/guild/${guildId}/logs/config`),
-        fetchWithAuth(`/api/guild/${guildId}/settings/general`)
-          .then((response) => response.ok ? response.json() : null)
-          .catch(() => null),
+        fetchGuildBotLanguage(guildId),
       ]);
 
       setChannels(channelsData.filter((ch: Channel) => ch.type === 0 || ch.type === 5));
-      setBotLanguage(generalSettings?.language === 'en' ? 'en' : 'pl');
+      setBotLanguage(language);
 
       if (configRes.ok) {
         const configData = await configRes.json();
