@@ -44,6 +44,8 @@ services:
       - dashboard-nextjs/.env.local
     environment:
       REDIS_URL: redis://redis:6379
+      TWITCH_BOT_CLIENT_ID: ${TWITCH_CLIENT_ID:-}
+      TWITCH_BOT_CLIENT_SECRET: ${TWITCH_CLIENT_SECRET:-}
     networks:
       - deezybot-network
     ports:
