@@ -7,7 +7,7 @@
  * Rate limits (Twitch Helix):
  *  - App access tokens: 800 requests / 60 seconds (shared across all calls)
  *  - Headers: Ratelimit-Limit, Ratelimit-Remaining, Ratelimit-Reset
- *  - On 429: respect Ratelimit-Reset or retry after 1 s
+ *  - On 429: retry once when the reset is within 2 s
  */
 
 const TWITCH_TOKEN_URL = 'https://id.twitch.tv/oauth2/token';
@@ -63,41 +63,41 @@ export async function validateTwitchUser(
   login: string,
 ): Promise<TwitchUserInfo | null> {
   const clientId = process.env.TWITCH_CLIENT_ID;
-  if (!clientId) return null; // graceful degradation
+  if (!clientId) throw new Error('Twitch client ID is missing');
 
-  const token = await getAppToken();
-
-  const res = await fetch(
-    `${TWITCH_HELIX_URL}/users?login=${encodeURIComponent(login.toLowerCase().trim())}`,
-    {
+  const url = `${TWITCH_HELIX_URL}/users?login=${encodeURIComponent(login.toLowerCase().trim())}`;
+  const fetchUser = async () => {
+    const token = await getAppToken();
+    return fetch(url, {
       headers: {
         Authorization: `Bearer ${token}`,
         'Client-Id': clientId,
       },
-    },
-  );
+    });
+  };
 
-  // Handle rate limit (429)
-  if (res.status === 429) {
-    const resetEpoch = res.headers.get('Ratelimit-Reset');
-    const waitMs = resetEpoch
-      ? Math.max(0, Number(resetEpoch) * 1000 - Date.now()) + 100
+  let response = await fetchUser();
+  if (response.status === 401) {
+    _appToken = null;
+    _tokenExpiresAt = 0;
+    response = await fetchUser();
+  } else if (response.status === 429) {
+    const resetAt = Number(response.headers.get('Ratelimit-Reset')) * 1000;
+    const waitMs = Number.isFinite(resetAt) && resetAt > 0
+      ? Math.max(0, resetAt - Date.now()) + 100
       : 1000;
-    await new Promise((r) => setTimeout(r, waitMs));
-    // Single retry
-    return validateTwitchUser(login);
-  }
-
-  if (!res.ok) {
-    // Token expired? Clear and retry once.
-    if (res.status === 401) {
-      _appToken = null;
-      _tokenExpiresAt = 0;
-      return validateTwitchUser(login);
+    if (waitMs <= 2000) {
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+      response = await fetchUser();
     }
-    throw new Error(`Twitch API error: ${res.status}`);
   }
 
-  const body = await res.json() as { data: TwitchUserInfo[] };
-  return body.data.length > 0 ? body.data[0] : null;
+  if (!response.ok) throw new Error(`Twitch API error: ${response.status}`);
+
+  const body = await response.json() as { data?: TwitchUserInfo[] };
+  if (!Array.isArray(body?.data)) throw new Error('Invalid Twitch user response');
+  if (body.data.length === 0) return null;
+  const user = body.data[0];
+  if (!user?.id) throw new Error('Invalid Twitch user response');
+  return user;
 }
