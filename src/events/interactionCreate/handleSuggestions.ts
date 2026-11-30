@@ -44,7 +44,9 @@ export default async function run(interaction: ButtonInteraction): Promise<void>
     });
 
     if (!result.ok) {
-      await interaction.editReply(result.code === 'ALREADY_VOTED' ? messages.alreadyVoted : messages.notFound);
+      const errorMessage = lang === 'pl' ? result.message :
+        result.code === 'ALREADY_VOTED' ? messages.alreadyVoted : messages.notFound;
+      await interaction.editReply(errorMessage);
       return;
     }
 

@@ -79,7 +79,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
     const result = await setBirthday({ guildId, userId, dateString, lang });
 
     if (!result.ok) {
-      await replyWithError(interaction, errorEmbed, result.message);
+      await interaction.editReply({ embeds: [errorEmbed.setDescription(result.message)] });
       return;
     }
 
@@ -100,11 +100,6 @@ async function replyWithError(
   errorEmbed: EmbedBuilder,
   message: string
 ): Promise<void> {
-  if (interaction.deferred) {
-    await interaction.editReply({ embeds: [errorEmbed.setDescription(message)] });
-    return;
-  }
-
   await interaction.reply({
     embeds: [errorEmbed.setDescription(message)],
     flags: MessageFlags.Ephemeral,

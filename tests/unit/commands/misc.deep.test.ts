@@ -636,6 +636,7 @@ describe('rememberBirthday command', () => {
       guildId: interaction.guild.id,
       userId: interaction.user.id,
       dateString: '15-04-2000',
+      lang: 'pl',
     });
     expect(interaction.editReply).toHaveBeenCalled();
   });
@@ -659,8 +660,7 @@ describe('rememberBirthday command', () => {
 
     await run({ interaction, client: interaction.client });
 
-    // replyWithError uses interaction.reply (not editReply)
-    expect(interaction.reply).toHaveBeenCalled();
+    expect(interaction.editReply).toHaveBeenCalled();
   });
 
   it('handles exception gracefully', async () => {
@@ -706,6 +706,7 @@ describe('setUserBirthday command', () => {
       guildId: interaction.guild.id,
       userId: 'u2',
       dateString: '13-09-1994',
+      lang: 'pl',
     });
     expect(interaction.editReply).toHaveBeenCalled();
   });
@@ -745,8 +746,7 @@ describe('setUserBirthday command', () => {
 
     await run({ interaction, client: interaction.client });
 
-    // replyWithError uses interaction.reply
-    expect(interaction.reply).toHaveBeenCalled();
+    expect(interaction.editReply).toHaveBeenCalled();
   });
 
   it('handles exception gracefully', async () => {

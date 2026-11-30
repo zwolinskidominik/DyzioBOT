@@ -113,6 +113,10 @@ jest.mock('lodash', () => ({
   }),
 }));
 
+jest.mock('../../../src/i18n/guildLanguage', () => ({
+  getGuildLanguage: jest.fn().mockResolvedValue('pl'),
+}));
+
 import { mockClient, mockGuild, mockButtonInteraction, mockTextChannel, mockGuildMember } from '../../helpers/discordMocks';
 import { Collection } from 'discord.js';
 
