@@ -1,3 +1,5 @@
+import { giveawayMessages } from '../i18n/messages/giveaway';
+import { DEFAULT_LANG, type Lang } from '../i18n';
 import mongoose from 'mongoose';
 import { GiveawayModel } from '../models/Giveaway';
 import { GiveawayConfigModel } from '../models/GiveawayConfig';
@@ -211,12 +213,14 @@ export async function getAdditionalNote(guildId: string): Promise<string> {
 export async function getMultipliersNote(
   guildId: string,
   perGiveaway?: Record<string, number>,
+  lang: Lang = DEFAULT_LANG,
 ): Promise<string> {
+  const messages = giveawayMessages[lang];
   const merged = await getMergedMultipliers(guildId, perGiveaway);
   const entries = Object.entries(merged);
   if (entries.length === 0) return '';
   const lines = entries.map(([roleId, mult]) => `<@&${roleId}> ×${mult}`).join(', ');
-  return `\n🎲 **Mnożniki:** ${lines}`;
+  return messages.multipliers(lines);
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

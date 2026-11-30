@@ -1,3 +1,5 @@
+import { giveawayMessages, giveawayError } from '../../i18n/messages/giveaway';
+import { getGuildLanguage } from '../../i18n/guildLanguage';
 import {
   SlashCommandBuilder,
   PermissionFlagsBits,
@@ -149,6 +151,8 @@ export const options = {
 };
 
 export async function run({ interaction }: ICommandOptions): Promise<void> {
+  const lang = await getGuildLanguage(interaction.guild?.id);
+  const messages = giveawayMessages[lang];
   const subcommand = interaction.options.getSubcommand();
 
   try {
@@ -173,7 +177,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
         break;
       default:
         await interaction.reply({
-          embeds: [createErrorEmbed('Nieznana subkomenda.')],
+          embeds: [createErrorEmbed(messages.unknownSubcommand)],
           flags: MessageFlags.Ephemeral,
         });
     }
@@ -181,7 +185,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
     logger.error(`Błąd w komendzie giveaway (${subcommand}): ${error}`);
 
     try {
-      const errorEmbed = createErrorEmbed('Wystąpił błąd podczas wykonywania operacji. Spróbuj ponownie później.');
+      const errorEmbed = createErrorEmbed(messages.operationError);
 
       if (interaction.deferred) {
         await interaction.editReply({ embeds: [errorEmbed] });
@@ -224,6 +228,8 @@ function parseEndDate(input: string): Date | undefined {
 
 async function handleCreateGiveaway(interaction: ChatInputCommandInteraction): Promise<void> {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const lang = await getGuildLanguage(interaction.guild?.id);
+  const messages = giveawayMessages[lang];
 
   const prize = interaction.options.getString('prize', true);
   const description = interaction.options.getString('description', true);
@@ -238,13 +244,13 @@ async function handleCreateGiveaway(interaction: ChatInputCommandInteraction): P
   const endTime = parseEndDate(endDateStr);
   if (!endTime) {
     await interaction.editReply({
-      embeds: [createErrorEmbed("Podaj poprawną datę zakończenia w formacie DD.MM.YYYY HH:mm (np. '25.12.2026 20:00').")],
+      embeds: [createErrorEmbed(messages.badEndDate)],
     });
     return;
   }
   if (endTime.getTime() <= Date.now()) {
     await interaction.editReply({
-      embeds: [createErrorEmbed('Data zakończenia musi być w przyszłości.')],
+      embeds: [createErrorEmbed(messages.endDateFuture)],
     });
     return;
   }
@@ -257,11 +263,11 @@ async function handleCreateGiveaway(interaction: ChatInputCommandInteraction): P
   }
 
   const additionalNote = await getAdditionalNote(interaction.guild!.id);
-  const multipliersNote = await getMultipliersNote(interaction.guild!.id, roleMultipliers);
+  const multipliersNote = await getMultipliersNote(interaction.guild!.id, roleMultipliers, lang);
 
   // Build placeholder embed + buttons, then send message to get messageId
   const placeholderEmbed = createBaseEmbed({
-    description: `### ${prize}\n${description}${additionalNote}${multipliersNote}\n\n**Koniec:** <t:${timestamp}:R> (<t:${timestamp}:f>)\n**Host:** <@${interaction.user.id}>\n**Zwycięzcy:** ${winnersCount}`,
+    description: messages.activeDescription(prize, description, additionalNote, multipliersNote, timestamp, timestamp, interaction.user.id, winnersCount),
     footerText: `Giveaway`,
     color: COLORS.GIVEAWAY,
     image: imageUrl,
@@ -275,13 +281,13 @@ async function handleCreateGiveaway(interaction: ChatInputCommandInteraction): P
 
   const joinButton = new ButtonBuilder()
     .setCustomId(`giveaway_join_placeholder`)
-    .setLabel(`Dołącz do konkursu (100%)`)
+    .setLabel(messages.joinButton)
     .setEmoji(joinEmoji)
     .setStyle(ButtonStyle.Secondary);
 
   const countButton = new ButtonBuilder()
     .setCustomId(`giveaway_count_placeholder`)
-    .setLabel(`Lista (0)`)
+    .setLabel(messages.emptyList)
     .setEmoji(listEmoji)
     .setStyle(ButtonStyle.Secondary);
 
@@ -312,7 +318,7 @@ async function handleCreateGiveaway(interaction: ChatInputCommandInteraction): P
 
   if (!result.ok) {
     await giveawayMessage.delete().catch(() => null);
-    await interaction.editReply({ embeds: [createErrorEmbed(result.message)] });
+    await interaction.editReply({ embeds: [createErrorEmbed(giveawayError(lang, result))] });
     return;
   }
 
@@ -320,7 +326,7 @@ async function handleCreateGiveaway(interaction: ChatInputCommandInteraction): P
 
   // Update message with real giveaway ID in buttons + footer
   const realEmbed = createBaseEmbed({
-    description: `### ${prize}\n${description}${additionalNote}${multipliersNote}\n\n**Koniec:** <t:${timestamp}:R> (<t:${timestamp}:f>)\n**Host:** <@${interaction.user.id}>\n**Zwycięzcy:** ${winnersCount}`,
+    description: messages.activeDescription(prize, description, additionalNote, multipliersNote, timestamp, timestamp, interaction.user.id, winnersCount),
     footerText: `Giveaway ID: ${ga.giveawayId}`,
     color: COLORS.GIVEAWAY,
     image: imageUrl,
@@ -328,13 +334,13 @@ async function handleCreateGiveaway(interaction: ChatInputCommandInteraction): P
 
   const realJoinButton = new ButtonBuilder()
     .setCustomId(`giveaway_join_${ga.giveawayId}`)
-    .setLabel(`Dołącz do konkursu (100%)`)
+    .setLabel(messages.joinButton)
     .setEmoji(joinEmoji)
     .setStyle(ButtonStyle.Secondary);
 
   const realCountButton = new ButtonBuilder()
     .setCustomId(`giveaway_count_${ga.giveawayId}`)
-    .setLabel(`Lista (0)`)
+    .setLabel(messages.emptyList)
     .setEmoji(listEmoji)
     .setStyle(ButtonStyle.Secondary);
 
@@ -342,8 +348,8 @@ async function handleCreateGiveaway(interaction: ChatInputCommandInteraction): P
   await giveawayMessage.edit({ embeds: [realEmbed], components: [realRow] });
 
   const confirmEmbed = createBaseEmbed({
-    title: '🎉 Giveaway utworzony',
-    description: `Pomyślnie utworzono nowy giveaway!\n\n**Nagroda:** ${prize}\n**Koniec:** <t:${timestamp}:R>\n**ID:** \`${ga.giveawayId}\``,
+    title: messages.createdTitle,
+    description: messages.createdDescription(prize, timestamp, ga.giveawayId),
     color: COLORS.GIVEAWAY,
   });
 
@@ -352,6 +358,8 @@ async function handleCreateGiveaway(interaction: ChatInputCommandInteraction): P
 
 async function handleEditGiveaway(interaction: ChatInputCommandInteraction): Promise<void> {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const lang = await getGuildLanguage(interaction.guild?.id);
+  const messages = giveawayMessages[lang];
 
   const giveawayId = interaction.options.getString('id', true);
   const newPrize = interaction.options.getString('prize');
@@ -368,13 +376,13 @@ async function handleEditGiveaway(interaction: ChatInputCommandInteraction): Pro
     newEndTime = parseEndDate(newEndDateStr);
     if (!newEndTime) {
       await interaction.editReply({
-        embeds: [createErrorEmbed("Podaj poprawną datę zakończenia w formacie DD.MM.YYYY HH:mm (np. '25.12.2026 20:00').")],
+        embeds: [createErrorEmbed(messages.badEndDate)],
       });
       return;
     }
     if (newEndTime.getTime() <= Date.now()) {
       await interaction.editReply({
-        embeds: [createErrorEmbed('Data zakończenia musi być w przyszłości.')],
+        embeds: [createErrorEmbed(messages.endDateFuture)],
       });
       return;
     }
@@ -390,7 +398,7 @@ async function handleEditGiveaway(interaction: ChatInputCommandInteraction): Pro
   });
 
   if (!result.ok) {
-    await interaction.editReply({ embeds: [createErrorEmbed(result.message)] });
+    await interaction.editReply({ embeds: [createErrorEmbed(giveawayError(lang, result))] });
     return;
   }
 
@@ -408,10 +416,10 @@ async function handleEditGiveaway(interaction: ChatInputCommandInteraction): Pro
 
     if (giveawayMessage) {
       const additionalNote = await getAdditionalNote(interaction.guild!.id);
-      const multipliersNote = await getMultipliersNote(interaction.guild!.id, ga.roleMultipliers);
+      const multipliersNote = await getMultipliersNote(interaction.guild!.id, ga.roleMultipliers, lang);
       const timestamp = getTimestamp(ga.endTime);
       const updatedEmbed = createBaseEmbed({
-        description: `### ${ga.prize}\n${ga.description}${additionalNote}${multipliersNote}\n\n**Koniec:** <t:${timestamp}:R> (<t:${timestamp}:f>)\n**Host:** <@${ga.hostId}>\n**Zwycięzcy:** ${ga.winnersCount}`,
+        description: messages.activeDescription(ga.prize, ga.description, additionalNote, multipliersNote, timestamp, timestamp, ga.hostId, ga.winnersCount),
         footerText: `Giveaway ID: ${ga.giveawayId}`,
         color: COLORS.GIVEAWAY,
         image: ga.imageUrl,
@@ -422,8 +430,8 @@ async function handleEditGiveaway(interaction: ChatInputCommandInteraction): Pro
 
   const timestamp = getTimestamp(ga.endTime);
   const confirmEmbed = createBaseEmbed({
-    title: '🎉 Giveaway zaktualizowany',
-    description: `Pomyślnie zaktualizowano giveaway!\n\n**ID:** \`${ga.giveawayId}\`\n**Nagroda:** ${ga.prize}\n**Koniec:** <t:${timestamp}:R>`,
+    title: messages.editedTitle,
+    description: messages.editedDescription(ga.giveawayId, ga.prize, timestamp),
     color: COLORS.GIVEAWAY,
   });
 
@@ -433,12 +441,14 @@ async function handleEditGiveaway(interaction: ChatInputCommandInteraction): Pro
 
 async function handleDeleteGiveaway(interaction: ChatInputCommandInteraction): Promise<void> {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const lang = await getGuildLanguage(interaction.guild?.id);
+  const messages = giveawayMessages[lang];
 
   const giveawayId = interaction.options.getString('id', true);
   const result = await deleteGiveaway(giveawayId, interaction.guild!.id);
 
   if (!result.ok) {
-    await interaction.editReply({ embeds: [createErrorEmbed(result.message)] });
+    await interaction.editReply({ embeds: [createErrorEmbed(giveawayError(lang, result))] });
     return;
   }
 
@@ -457,8 +467,8 @@ async function handleDeleteGiveaway(interaction: ChatInputCommandInteraction): P
   }
 
   const confirmEmbed = createBaseEmbed({
-    title: '🎉 Giveaway usunięty',
-    description: `Pomyślnie usunięto giveaway o ID: \`${giveawayId}\``,
+    title: messages.deletedTitle,
+    description: messages.deletedDescription(giveawayId),
     color: COLORS.GIVEAWAY,
   });
 
@@ -468,12 +478,14 @@ async function handleDeleteGiveaway(interaction: ChatInputCommandInteraction): P
 
 async function handleEndGiveaway(interaction: ChatInputCommandInteraction): Promise<void> {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const lang = await getGuildLanguage(interaction.guild?.id);
+  const messages = giveawayMessages[lang];
 
   const giveawayId = interaction.options.getString('id', true);
   const result = await endGiveaway(giveawayId, interaction.guild!.id);
 
   if (!result.ok) {
-    await interaction.editReply({ embeds: [createErrorEmbed(result.message)] });
+    await interaction.editReply({ embeds: [createErrorEmbed(giveawayError(lang, result))] });
     return;
   }
 
@@ -482,7 +494,7 @@ async function handleEndGiveaway(interaction: ChatInputCommandInteraction): Prom
   const channel = interaction.guild!.channels.cache.get(ga.channelId) as TextChannel | undefined;
   if (!channel) {
     await interaction.editReply({
-      embeds: [createErrorEmbed('Nie znaleziono kanału, na którym został uruchomiony ten giveaway.')],
+      embeds: [createErrorEmbed(messages.channelMissing)],
     });
     return;
   }
@@ -492,20 +504,20 @@ async function handleEndGiveaway(interaction: ChatInputCommandInteraction): Prom
     giveawayMessage = await channel.messages.fetch(ga.messageId);
   } catch (err) {
     logger.warn(`Nie udało się pobrać wiadomości giveaway: ${err}`);
-    await interaction.editReply({ embeds: [createErrorEmbed('Nie udało się pobrać wiadomości giveawayu.')] });
+    await interaction.editReply({ embeds: [createErrorEmbed(messages.messageMissing)] });
     return;
   }
 
   // Resolve winner mentions
   const winnersText = winnerIds.length
     ? winnerIds.map((id) => `<@${id}>`).join(', ')
-    : 'Brak zwycięzców';
+    : messages.noWinners;
 
   const participantsCount = ga.participants.length;
   const timestamp = getTimestamp(ga.endTime);
 
   const updatedEmbed = createBaseEmbed({
-    description: `### ${ga.prize}\n${ga.description}\n\n**Zakończony:** <t:${timestamp}:f>\n**Host:** <@${ga.hostId}>\n**Uczestnicy:** ${participantsCount}\n**Zwycięzcy:** ${winnersText}`,
+    description: messages.endedDescription(ga.prize, ga.description, timestamp, ga.hostId, participantsCount, winnersText),
     footerText: `Giveaway ID: ${ga.giveawayId}`,
     color: COLORS.GIVEAWAY_ENDED,
     image: ga.imageUrl,
@@ -519,22 +531,22 @@ async function handleEndGiveaway(interaction: ChatInputCommandInteraction): Prom
 
   const participantsButton = new ButtonBuilder()
     .setCustomId(`giveaway_count_${ga.giveawayId}`)
-    .setLabel(`Uczestnicy (${new Set(ga.participants).size})`)
+    .setLabel(messages.participants(new Set(ga.participants).size))
     .setEmoji(listEmoji)
     .setStyle(ButtonStyle.Secondary);
 
   const endedRow = new ActionRowBuilder<ButtonBuilder>().addComponents(participantsButton);
 
   await giveawayMessage.edit({
-    content: '### 🎉 🎉 Giveaway zakończony 🎉 🎉',
+    content: messages.endedAnnouncement,
     embeds: [updatedEmbed],
     components: [endedRow],
   });
 
   {
     const winnerContent = winnerIds.length
-      ? `🎉 Gratulacje ${winnerIds.map((id) => `<@${id}>`).join(', ')}! **${ga.prize}** jest Twoje!`
-      : 'Brak zgłoszeń, więc nie udało się wyłonić zwycięzcy!';
+      ? messages.congratulate(winnerIds.map((id) => `<@${id}>`).join(', '), ga.prize)
+      : messages.noEntries;
     // ga.prize to tekst wpisany przez admina - allow-list tylko realnych zwycięzców,
     // żeby "@everyone" wklejone w nazwę nagrody nie wywołało masowego pingu.
     const winnerAllowedMentions = { parse: [] as const, users: winnerIds };
@@ -559,8 +571,8 @@ async function handleEndGiveaway(interaction: ChatInputCommandInteraction): Prom
   }
 
   const confirmEmbed = createBaseEmbed({
-    title: '🎉 Giveaway zakończony',
-    description: `Giveaway został zakończony.\n\n**ID:** \`${giveawayId}\`\n**Nagroda:** ${ga.prize}\n**Zwycięzcy:** ${winnersText}`,
+    title: messages.endedTitle,
+    description: messages.endedConfirmation(giveawayId, ga.prize, winnersText),
     color: COLORS.GIVEAWAY_ENDED,
   });
 
@@ -570,11 +582,13 @@ async function handleEndGiveaway(interaction: ChatInputCommandInteraction): Prom
 
 async function handleListGiveaways(interaction: ChatInputCommandInteraction): Promise<void> {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const lang = await getGuildLanguage(interaction.guild?.id);
+  const messages = giveawayMessages[lang];
 
   const result = await listActiveGiveaways(interaction.guild!.id);
 
   if (!result.ok) {
-    await interaction.editReply({ embeds: [createErrorEmbed(result.message)] });
+    await interaction.editReply({ embeds: [createErrorEmbed(giveawayError(lang, result))] });
     return;
   }
 
@@ -582,15 +596,15 @@ async function handleListGiveaways(interaction: ChatInputCommandInteraction): Pr
   const description = list
     .map((g) => {
       const timestamp = getTimestamp(g.endTime);
-      return `**ID:** \`${g.giveawayId}\`\n**Nagroda:** ${g.prize}\n**Liczba wygranych:** ${g.winnersCount}\n**Koniec:** <t:${timestamp}:R> (<t:${timestamp}:f>)\n**Uczestnicy:** ${g.participantsCount}`;
+      return messages.activeListEntry(g.giveawayId, g.prize, g.winnersCount, timestamp, timestamp, g.participantsCount);
     })
     .join('\n\n');
 
   const embed = createBaseEmbed({
-    title: '🎉 Aktywne Giveawaye',
+    title: messages.activeTitle,
     description,
     color: COLORS.GIVEAWAY,
-    footerText: `Łącznie: ${list.length} giveawayów`,
+    footerText: messages.activeCount(list.length),
   });
 
   await interaction.editReply({ embeds: [embed] });
@@ -598,12 +612,14 @@ async function handleListGiveaways(interaction: ChatInputCommandInteraction): Pr
 
 async function handleRerollGiveaway(interaction: ChatInputCommandInteraction): Promise<void> {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const lang = await getGuildLanguage(interaction.guild?.id);
+  const messages = giveawayMessages[lang];
 
   const giveawayId = interaction.options.getString('id', true);
   const result = await rerollGiveaway(giveawayId, interaction.guild!.id);
 
   if (!result.ok) {
-    await interaction.editReply({ embeds: [createErrorEmbed(result.message)] });
+    await interaction.editReply({ embeds: [createErrorEmbed(giveawayError(lang, result))] });
     return;
   }
 
@@ -612,7 +628,7 @@ async function handleRerollGiveaway(interaction: ChatInputCommandInteraction): P
   const channel = interaction.guild!.channels.cache.get(ga.channelId) as TextChannel | undefined;
   if (!channel) {
     await interaction.editReply({
-      embeds: [createErrorEmbed('Nie znaleziono kanału, na którym został uruchomiony ten giveaway.')],
+      embeds: [createErrorEmbed(messages.channelMissing)],
     });
     return;
   }
@@ -622,18 +638,18 @@ async function handleRerollGiveaway(interaction: ChatInputCommandInteraction): P
     giveawayMessage = await channel.messages.fetch(ga.messageId);
   } catch (err) {
     logger.warn(`Nie udało się pobrać wiadomości giveaway: ${err}`);
-    await interaction.editReply({ embeds: [createErrorEmbed('Nie można pobrać wiadomości giveawayu.')] });
+    await interaction.editReply({ embeds: [createErrorEmbed(messages.messageMissing)] });
     return;
   }
 
   const winnersText = winnerIds.length
     ? winnerIds.map((id) => `<@${id}>`).join(', ')
-    : 'Brak zwycięzców';
+    : messages.noWinners;
 
   const timestamp = getTimestamp(ga.endTime);
 
   const updatedEmbed = createBaseEmbed({
-    description: `### ${ga.prize}\n${ga.description}\n\n**Zakończony:** <t:${timestamp}:f>\n**Host:** <@${ga.hostId}>\n**Uczestnicy:** ${ga.participants.length}\n**Zwycięzcy (reroll):** ${winnersText}`,
+    description: messages.rerollDescription(ga.prize, ga.description, timestamp, ga.hostId, ga.participants.length, winnersText),
     footerText: `Giveaway ID: ${ga.giveawayId}`,
     color: COLORS.GIVEAWAY_ENDED,
     image: ga.imageUrl,
@@ -647,22 +663,22 @@ async function handleRerollGiveaway(interaction: ChatInputCommandInteraction): P
 
   const rerollParticipantsButton = new ButtonBuilder()
     .setCustomId(`giveaway_count_${ga.giveawayId}`)
-    .setLabel(`Uczestnicy (${new Set(ga.participants).size})`)
+    .setLabel(messages.participants(new Set(ga.participants).size))
     .setEmoji(rerollListEmoji)
     .setStyle(ButtonStyle.Secondary);
 
   const rerollRow = new ActionRowBuilder<ButtonBuilder>().addComponents(rerollParticipantsButton);
 
   await giveawayMessage.edit({
-    content: '### 🎉 🎉 Giveaway zakończony 🎉 🎉',
+    content: messages.endedAnnouncement,
     embeds: [updatedEmbed],
     components: [rerollRow],
   });
 
   {
     const winnerContent = winnerIds.length
-      ? `🎉 **REROLL!** Gratulacje nowym zwycięzcom: ${winnerIds.map((id) => `<@${id}>`).join(', ')}! **${ga.prize}** jest Twoje!`
-      : 'Brak wystarczającej liczby uczestników, nie udało się wyłonić nowych zwycięzców!';
+      ? messages.congratulateReroll(winnerIds.map((id) => `<@${id}>`).join(', '), ga.prize)
+      : messages.notEnoughParticipants;
     const winnerAllowedMentions = { parse: [] as const, users: winnerIds };
     let sent = false;
     try {
@@ -685,8 +701,8 @@ async function handleRerollGiveaway(interaction: ChatInputCommandInteraction): P
   }
 
   const confirmEmbed = createBaseEmbed({
-    title: '🎉 Giveaway reroll',
-    description: `Wylosowano nowych zwycięzców dla giveawayu.\n\n**ID:** \`${giveawayId}\`\n**Nagroda:** ${ga.prize}\n**Nowi zwycięzcy:** ${winnersText}`,
+    title: messages.rerollTitle,
+    description: messages.rerollConfirmation(giveawayId, ga.prize, winnersText),
     color: COLORS.GIVEAWAY_ENDED,
   });
 
