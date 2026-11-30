@@ -1,3 +1,5 @@
+import { birthdayMessages } from '../../i18n/messages/birthdays';
+import { getGuildLanguage } from '../../i18n/guildLanguage';
 import { Client, TextChannel, ChannelType } from 'discord.js';
 import { getTodayBirthdays, getBirthdayConfigs } from '../../services/birthdayService';
 import { addTempRole } from '../../services/tempRoleService';
@@ -49,6 +51,9 @@ export default async function run(client: Client): Promise<void> {
             const todayResult = await getTodayBirthdays({ guildId: birthdayConfig.guildId });
             if (!todayResult.ok) continue;
 
+            if (todayResult.data.length === 0) continue;
+            const messages = birthdayMessages[await getGuildLanguage(guild.id)];
+
             for (const entry of todayResult.data) {
               try {
                 const member = await guild.members.fetch(entry.userId);
@@ -57,7 +62,7 @@ export default async function run(client: Client): Promise<void> {
                   continue;
                 }
 
-                const message = birthdayConfig.message || 'Wszystkiego najlepszego {user}! 🥳';
+                const message = birthdayConfig.message || messages.birthdayGreeting;
                 const formattedMessage = message.replace('{user}', `<@${member.id}>`);
                 
                 try {
@@ -84,7 +89,7 @@ export default async function run(client: Client): Promise<void> {
                       birthdayConfig.roleId,
                       durationMs,
                       client.user?.id ?? 'system',
-                      'Rola urodzinowa - automatyczne zdjęcie o północy'
+                      messages.temporaryRoleReason
                     );
                     if (!trackResult.ok) {
                       logger.error(
