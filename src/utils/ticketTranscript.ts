@@ -1,3 +1,5 @@
+import { ticketMessages } from '../i18n/messages/tickets';
+import { DEFAULT_LANG, type Lang } from '../i18n';
 import { TextChannel, Message, Collection } from 'discord.js';
 
 const MAX_TRANSCRIPT_MESSAGES = 500;
@@ -7,7 +9,8 @@ const FETCH_BATCH_SIZE = 100;
  * Fetch up to MAX_TRANSCRIPT_MESSAGES messages from a ticket channel (oldest
  * first) and render them into a plain-text transcript buffer.
  */
-export async function buildTranscriptBuffer(channel: TextChannel): Promise<Buffer> {
+export async function buildTranscriptBuffer(channel: TextChannel, lang: Lang = DEFAULT_LANG): Promise<Buffer> {
+  const messages = ticketMessages[lang];
   const collected: Message[] = [];
   let beforeId: string | undefined;
 
@@ -27,17 +30,17 @@ export async function buildTranscriptBuffer(channel: TextChannel): Promise<Buffe
 
   const lines = collected.map((message) => {
     const timestamp = message.createdAt.toISOString().replace('T', ' ').slice(0, 19);
-    const author = message.author?.tag ?? message.author?.id ?? 'Nieznany';
+    const author = message.author?.tag ?? message.author?.id ?? messages.unknownAuthor;
     const content =
       message.content ||
-      (message.embeds.length ? '[embed]' : message.attachments.size ? '[załącznik]' : '');
+      (message.embeds.length ? '[embed]' : message.attachments.size ? messages.attachment : '');
     return `[${timestamp}] ${author}: ${content}`;
   });
 
   const header = [
-    `Transkrypt kanału #${channel.name} (${channel.id})`,
-    `Wygenerowano: ${new Date().toISOString()}`,
-    `Liczba wiadomości: ${collected.length}${collected.length >= MAX_TRANSCRIPT_MESSAGES ? ' (limit)' : ''}`,
+    messages.transcriptHeader(channel.name, channel.id),
+    messages.transcriptGenerated(new Date().toISOString()),
+    messages.transcriptCount(collected.length, collected.length >= MAX_TRANSCRIPT_MESSAGES ? messages.transcriptLimit : ''),
     '='.repeat(60),
     '',
   ].join('\n');

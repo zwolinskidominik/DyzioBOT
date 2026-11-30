@@ -1,3 +1,5 @@
+import { wrappedMessages } from '../../i18n/messages/wrapped';
+import { getGuildLanguage } from '../../i18n/guildLanguage';
 import {
   SlashCommandBuilder,
   PermissionFlagsBits,
@@ -41,23 +43,25 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
   const postPublicly = interaction.options.getBoolean('public') ?? false;
 
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const lang = await getGuildLanguage(interaction.guild?.id);
+  const messages = wrappedMessages[lang];
 
   try {
     const wrappedConfigForTheme = await WrappedConfigModel.findOne({ guildId: guild.id }).lean();
     const wrappedData = await collectWrappedData(guild);
-    const imageBuffer = await renderWrappedCanvas(wrappedData, resolveWrappedTheme(wrappedConfigForTheme?.colorTheme));
+    const imageBuffer = await renderWrappedCanvas(wrappedData, resolveWrappedTheme(wrappedConfigForTheme?.colorTheme), lang);
     const attachment = new AttachmentBuilder(imageBuffer, { name: 'server-wrapped-test.png' });
 
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder()
         .setCustomId('wrapped:personal')
-        .setLabel('🎁 TWOJE WRAPPED!')
+        .setLabel(messages.personalButton)
         .setStyle(ButtonStyle.Primary)
     );
 
     if (!postPublicly) {
       await interaction.editReply({
-        content: '🧪 Podgląd testowy Server Wrapped (widoczny tylko dla Ciebie):',
+        content: messages.privatePreview,
         files: [attachment],
         components: [row],
       });
@@ -70,7 +74,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
       await interaction.editReply({
         embeds: [
           createErrorEmbed(
-            'Skonfiguruj najpierw kanał Wrapped w dashboardzie (moduł Server Wrapped), zanim wyślesz publicznie.'
+            messages.channelRequired
           ),
         ],
       });
@@ -80,23 +84,23 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
     const channel = guild.channels.cache.get(wrappedConfig.channelId) as TextChannel | undefined;
     if (!channel?.send) {
       await interaction.editReply({
-        embeds: [createErrorEmbed('Skonfigurowany kanał Wrapped nie istnieje lub bot nie ma do niego dostępu.')],
+        embeds: [createErrorEmbed(messages.channelUnavailable)],
       });
       return;
     }
 
     await channel.send({
-      content: `# 🧪 [TEST] Server Wrapped - **${guild.name}**\nTo jest testowa wysyłka wywołana przez ${interaction.user}. Prawdziwy Wrapped wyśle się automatycznie 11 listopada.`,
+      content: messages.testAnnouncement(guild.name, String(interaction.user)),
       files: [attachment],
       components: [row],
     });
 
-    await interaction.editReply({ content: `✅ Testowy Server Wrapped wysłany na ${channel}.` });
+    await interaction.editReply({ content: messages.testSent(String(channel)) });
     logger.info(`[WRAPPED-TEST] Publiczny test wysłany przez ${interaction.user.id} na #${channel.name} (guild=${guild.id}).`);
   } catch (error) {
     logger.error(`[WRAPPED-TEST] Błąd wykonania komendy w guild=${guild.id}: ${error}`);
     await interaction.editReply({
-      embeds: [createErrorEmbed('Nie udało się wygenerować testowego Server Wrapped. Spróbuj ponownie.')],
+      embeds: [createErrorEmbed(messages.testError)],
     });
   }
 }

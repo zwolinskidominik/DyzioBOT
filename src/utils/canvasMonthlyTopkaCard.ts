@@ -1,3 +1,5 @@
+import { monthlyStatsMessages } from '../i18n/messages/monthlyStats';
+import { DEFAULT_LANG, type Lang } from '../i18n';
 import { createCanvas, loadImage, Canvas } from '@napi-rs/canvas';
 import { getBotConfig } from '../config/bot';
 import { Ctx2D, registerProjectFonts, loadImageWithTimeout, roundRect, formatNumberDotSep } from './canvasHelpers';
@@ -23,6 +25,7 @@ export interface TopkaCardEntry {
 
 export interface MonthlyTopkaCardOptions {
   monthName: string;
+  lang?: Lang;
   year: string;
   totalMessages: number;
   messagesEntries: TopkaCardEntry[];
@@ -106,6 +109,7 @@ export class MonthlyTopkaCard {
   }
 
   public async build(): Promise<Buffer> {
+    const messages = monthlyStatsMessages[this.options.lang ?? DEFAULT_LANG];
     await this.drawBackground();
     this.drawHeader();
 
@@ -121,8 +125,8 @@ export class MonthlyTopkaCard {
     const maxRows = Math.max(this.options.messagesEntries.length, this.options.voiceEntries.length);
 
     if (maxRows > 0) {
-      this.drawColumnTitle(leftX, y, '💬', `TOP ${this.options.messagesEntries.length} - Wiadomości`, this.colors.messages);
-      this.drawColumnTitle(rightX, y, '🎙️', `TOP ${this.options.voiceEntries.length} - Głos`, this.colors.voice);
+      this.drawColumnTitle(leftX, y, '💬', messages.messageColumn(this.options.messagesEntries.length), this.colors.messages);
+      this.drawColumnTitle(rightX, y, '🎙️', messages.voiceColumn(this.options.voiceEntries.length), this.colors.voice);
 
       const rowsStartY = y + this.sectionTitleHeight;
       const messagesStyle: ColumnStyle = {
@@ -165,12 +169,13 @@ export class MonthlyTopkaCard {
   }
 
   private drawHeader() {
+    const messages = monthlyStatsMessages[this.options.lang ?? DEFAULT_LANG];
     const { monthName, year, totalMessages } = this.options;
 
     this.ctx.fillStyle = this.colors.textPrimary;
     this.ctx.font = '40px Daydream, "Segoe UI", Arial, sans-serif';
     this.ctx.textAlign = 'left';
-    this.ctx.fillText(`TOPKA ${monthName} ${year}`, this.margin, 58);
+    this.ctx.fillText(messages.cardHeading(monthName, year), this.margin, 58);
 
     this.ctx.strokeStyle = this.colors.messages;
     this.ctx.lineWidth = 3;
@@ -181,7 +186,7 @@ export class MonthlyTopkaCard {
 
     this.ctx.fillStyle = this.colors.textSecondary;
     this.ctx.font = '18px Inter, "Segoe UI", Arial, sans-serif';
-    this.ctx.fillText('Liczba wiadomości napisanych w tym miesiącu', this.margin, 108);
+    this.ctx.fillText(messages.monthlyTotal, this.margin, 108);
 
     this.ctx.fillStyle = this.colors.textPrimary;
     this.ctx.font = 'bold 30px Inter, "Segoe UI", Arial, sans-serif';
@@ -189,6 +194,7 @@ export class MonthlyTopkaCard {
   }
 
   private async drawMvp(y: number) {
+    const messages = monthlyStatsMessages[this.options.lang ?? DEFAULT_LANG];
     const mvp = this.options.messagesEntries[0];
     const x = this.margin;
     const width = this.width - this.margin * 2;
@@ -214,7 +220,7 @@ export class MonthlyTopkaCard {
     this.ctx.fillStyle = this.colors.gold;
     this.ctx.font = 'bold 13px Inter, "Segoe UI", Arial, sans-serif';
     this.ctx.textAlign = 'left';
-    this.ctx.fillText('MVP MIESIĄCA', x + 150, y + height / 2 - 12);
+    this.ctx.fillText(messages.mvp, x + 150, y + height / 2 - 12);
 
     this.ctx.fillStyle = this.colors.textPrimary;
     this.ctx.font = 'bold 24px Inter, "Segoe UI", Arial, sans-serif';
@@ -273,6 +279,7 @@ export class MonthlyTopkaCard {
   }
 
   private drawDelta(entry: TopkaCardEntry, x: number, y: number, maxWidth: number) {
+    const messages = monthlyStatsMessages[this.options.lang ?? DEFAULT_LANG];
     this.ctx.font = '600 11px Inter, "Segoe UI", Arial, sans-serif';
     this.ctx.textAlign = 'left';
 
@@ -288,12 +295,12 @@ export class MonthlyTopkaCard {
     };
 
     if (entry.isNew) {
-      draw('🆕 nowy w rankingu', this.colors.newBadge);
+      draw(messages.newRank, this.colors.newBadge);
       return;
     }
 
     if (entry.prevRank === 0) {
-      draw('brak danych z poprz. mies.', this.colors.neutral);
+      draw(messages.noPreviousData, this.colors.neutral);
       return;
     }
 
@@ -306,7 +313,7 @@ export class MonthlyTopkaCard {
     } else if (rankDiff < 0) {
       draw(`▼ ${Math.abs(rankDiff)} (${sign}${formatNumberDotSep(valueDiff)})`, this.colors.down);
     } else {
-      draw(`- bez zmian (${sign}${formatNumberDotSep(valueDiff)})`, this.colors.neutral);
+      draw(messages.noRankChange(sign, formatNumberDotSep(valueDiff)), this.colors.neutral);
     }
   }
 

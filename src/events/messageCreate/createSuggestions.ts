@@ -1,3 +1,6 @@
+import type { Lang } from '../../i18n';
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { suggestionMessages } from '../../i18n/messages/suggestions';
 import {
   Message,
   ChannelType,
@@ -50,8 +53,10 @@ export default async function run(message: Message): Promise<void> {
       return;
     }
 
+    const lang = await getGuildLanguage(guildId);
+    const messages = suggestionMessages[lang];
     const suggestionMessage = await message.channel.send({
-      content: '💡 Tworzenie sugestii, proszę czekać...',
+      content: messages.pending,
     });
 
     const result = await createSuggestion({
@@ -66,8 +71,8 @@ export default async function run(message: Message): Promise<void> {
       return;
     }
 
-    const suggestionEmbed = createSuggestionEmbed(botId, message, suggestionText, config);
-    const components = createVotingButtons(botId, result.data.suggestionId);
+    const suggestionEmbed = createSuggestionEmbed(botId, message, suggestionText, config, lang);
+    const components = createVotingButtons(botId, result.data.suggestionId, lang);
 
     await suggestionMessage.edit({
       content: '',
@@ -75,13 +80,13 @@ export default async function run(message: Message): Promise<void> {
       components: [components],
     });
 
-    await createDiscussionThread(suggestionMessage, suggestionText);
+    await createDiscussionThread(suggestionMessage, suggestionText, lang);
   } catch (error) {
     logger.error(`Błąd podczas tworzenia sugestii: ${error}`);
     try {
       if ('send' in message.channel) {
         await message.channel.send({
-          content: '❌ Wystąpił błąd podczas tworzenia sugestii. Spróbuj ponownie później.',
+          content: suggestionMessages[await getGuildLanguage(message.guild?.id)].creationError,
         });
       }
     } catch {}
@@ -104,7 +109,8 @@ function shouldProcessMessage(message: Message): boolean {
 
 async function createDiscussionThread(
   startMessage: Message,
-  suggestionText: string
+  suggestionText: string,
+  lang: Lang
 ): Promise<void> {
   const threadName =
     suggestionText.length > 97 ? `${suggestionText.slice(0, 97)}…` : suggestionText;
@@ -113,7 +119,7 @@ async function createDiscussionThread(
     await startMessage.startThread({
       name: threadName,
       autoArchiveDuration: ThreadAutoArchiveDuration.OneDay,
-      reason: 'Wątek dyskusyjny dla sugestii',
+      reason: suggestionMessages[lang].threadReason,
     });
   } catch (error) {
     logger.error(`Nie można utworzyć wątku dyskusyjnego: ${error}`);
@@ -124,8 +130,10 @@ function createSuggestionEmbed(
   botId: string,
   message: Message,
   suggestionText: string,
-  config: SuggestionConfigData
+  config: SuggestionConfigData,
+  lang: Lang
 ) {
+  const messages = suggestionMessages[lang];
   const embed = createBaseEmbed({
     color: config.embedColor,
     ...(config.anonymous
@@ -134,16 +142,17 @@ function createSuggestionEmbed(
           authorName: message.author.username,
           authorIcon: message.author.displayAvatarURL({ size: 256 }),
         }),
-    ...(config.anonymous ? { footerText: '🕵️ Zgłoszenie anonimowe' } : {}),
+    ...(config.anonymous ? { footerText: messages.anonymous } : {}),
   }).addFields([
-    { name: 'Sugestia', value: suggestionText },
-    { name: 'Głosy', value: formatResults(botId, [], [], config.votingFormat) },
+    { name: messages.suggestion, value: suggestionText },
+    { name: messages.votes, value: formatResults(botId, [], [], config.votingFormat, lang) },
   ]);
 
   return embed;
 }
 
-function createVotingButtons(botId: string, suggestionId: string) {
+function createVotingButtons(botId: string, suggestionId: string, lang: Lang) {
+  const messages = suggestionMessages[lang];
   const {
     emojis: {
       suggestion: { upvote: upvoteEmoji, downvote: downvoteEmoji },
@@ -152,13 +161,13 @@ function createVotingButtons(botId: string, suggestionId: string) {
 
   const upvoteButton = new ButtonBuilder()
     .setEmoji(upvoteEmoji)
-    .setLabel('Za')
+    .setLabel(messages.upvote)
     .setStyle(ButtonStyle.Secondary)
     .setCustomId(`suggestion.${suggestionId}.upvote`);
 
   const downvoteButton = new ButtonBuilder()
     .setEmoji(downvoteEmoji)
-    .setLabel('Przeciw')
+    .setLabel(messages.downvote)
     .setStyle(ButtonStyle.Secondary)
     .setCustomId(`suggestion.${suggestionId}.downvote`);
 

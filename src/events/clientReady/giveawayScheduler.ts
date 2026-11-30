@@ -1,3 +1,5 @@
+import { giveawayMessages } from '../../i18n/messages/giveaway';
+import { getGuildLanguage } from '../../i18n/guildLanguage';
 import { schedule } from 'node-cron';
 import { CRON } from '../../config/constants/cron';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, TextChannel } from 'discord.js';
@@ -46,9 +48,10 @@ export default async function run(client: Client): Promise<void> {
               continue;
             }
 
+            const messages = giveawayMessages[await getGuildLanguage(guild.id)];
             const winnersText = entry.winnerIds.length
               ? entry.winnerIds.map((id) => `<@${id}>`).join(', ')
-              : 'Brak zwycięzców';
+              : messages.noWinners;
 
             if (!entry.winnerIds.length && entry.participants.length > 0) {
               logger.warn(
@@ -60,7 +63,7 @@ export default async function run(client: Client): Promise<void> {
             const timestamp = getTimestamp(entry.endTime);
 
             const updatedEmbed = createBaseEmbed({
-              description: `### ${entry.prize}\n${entry.description}\n\n**Zakończony:** <t:${timestamp}:f>\n**Host:** <@${entry.hostId}>\n**Uczestnicy:** ${participantsCount}\n**Zwycięzcy:** ${winnersText}`,
+              description: messages.endedDescription(entry.prize, entry.description, timestamp, entry.hostId, participantsCount, winnersText),
               footerText: `Giveaway ID: ${entry.giveawayId}`,
               color: COLORS.GIVEAWAY_ENDED,
               image: entry.imageUrl,
@@ -75,7 +78,7 @@ export default async function run(client: Client): Promise<void> {
 
               const participantsButton = new ButtonBuilder()
                 .setCustomId(`giveaway_count_${entry.giveawayId}`)
-                .setLabel(`Uczestnicy (${new Set(entry.participants).size})`)
+                .setLabel(messages.participants(new Set(entry.participants).size))
                 .setEmoji(listEmoji)
                 .setStyle(ButtonStyle.Secondary);
 
@@ -92,8 +95,8 @@ export default async function run(client: Client): Promise<void> {
             }
 
             const winnerContent = entry.winnerIds.length
-              ? `🎉 Gratulacje ${entry.winnerIds.map((id) => `<@${id}>`).join(', ')}! **${entry.prize}** jest Twoje!`
-              : 'Brak wystarczającej liczby uczestników, więc nie udało się wyłonić zwycięzcy!';
+              ? messages.congratulate(entry.winnerIds.map((id) => `<@${id}>`).join(', '), entry.prize)
+              : messages.noEligibleWinner;
 
             // entry.prize to tekst wpisany przez admina - allow-list tylko realnych
             // zwycięzców, żeby "@everyone" wklejone w nazwę nagrody nie wywołało pingu.

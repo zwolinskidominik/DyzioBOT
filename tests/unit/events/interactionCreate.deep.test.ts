@@ -119,6 +119,10 @@ jest.mock('lodash', () => ({
   }),
 }));
 
+jest.mock('../../../src/i18n/guildLanguage', () => ({
+  getGuildLanguage: jest.fn().mockResolvedValue('pl'),
+}));
+
 jest.mock('path', () => ({
   join: jest.fn((...args: string[]) => args.join('/')),
 }));

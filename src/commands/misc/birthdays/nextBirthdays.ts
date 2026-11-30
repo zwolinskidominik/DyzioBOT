@@ -1,3 +1,6 @@
+import { birthdayMessages } from '../../../i18n/messages/birthdays';
+import { getGuildLanguage } from '../../../i18n/guildLanguage';
+import { intlLocale } from '../../../i18n';
 import { SlashCommandBuilder, EmbedBuilder, User } from 'discord.js';
 import type { ICommandOptions } from '../../../interfaces/Command';
 import { getUpcomingBirthdays, getDaysForm } from '../../../services/birthdayService';
@@ -17,14 +20,17 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
   const errorEmbed: EmbedBuilder = createBaseEmbed({ isError: true });
   const successEmbed: EmbedBuilder = createBaseEmbed({ color: COLORS.BIRTHDAY });
 
+  await interaction.deferReply();
+  const lang = await getGuildLanguage(interaction.guild?.id);
+  const messages = birthdayMessages[lang];
+
   try {
-    await interaction.deferReply();
     const guildId = interaction.guild?.id;
     const botId = interaction.client.application!.id;
 
     if (!guildId) {
       await interaction.editReply({
-        embeds: [errorEmbed.setDescription('Ta komenda działa tylko na serwerze.')],
+        embeds: [errorEmbed.setDescription(messages.guildOnly)],
       });
       return;
     }
@@ -42,7 +48,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
       await interaction.editReply({
         embeds: [
           successEmbed.setDescription(
-            'Brak zapisanych urodzin na tym serwerze. Użyj `/birthday-remember` aby dodać swoje!'
+            messages.noBirthdays
           ),
         ],
       });
@@ -69,7 +75,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
     if (displayItems.length === 0) {
       await interaction.editReply({
         embeds: [
-          successEmbed.setDescription('Nie udało się znaleźć żadnych nadchodzących urodzin.'),
+          successEmbed.setDescription(messages.noUpcomingBirthdays),
         ],
       });
       return;
@@ -80,25 +86,25 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
     } = getBotConfig(botId);
 
     successEmbed
-      .setTitle(`${emoji} Nadchodzące urodziny`)
+      .setTitle(messages.upcomingTitle(emoji))
       .setDescription(
         displayItems
           .map(({ user, nextBirthday, age, daysUntil }) => {
-            const formattedDate = nextBirthday.toLocaleDateString('pl-PL', {
+            const formattedDate = nextBirthday.toLocaleDateString(intlLocale(lang), {
               day: '2-digit',
               month: 'long',
               year: 'numeric',
             });
             const info = `${user}${age != null ? ` (${age})` : ''}`;
             if (daysUntil === 0) {
-              return `**${formattedDate}** (**Dzisiaj!** ${emoji})\n${info}`;
+              return messages.todayEntry(formattedDate, emoji, info);
             }
-            return `**${formattedDate}** (${daysUntil} ${getDaysForm(daysUntil)})\n${info}`;
+            return `**${formattedDate}** (${daysUntil} ${getDaysForm(daysUntil, lang)})\n${info}`;
           })
           .join('\n\n')
       )
       .setFooter({
-        text: `Łącznie zapisanych urodzin: ${entries.length}`,
+        text: messages.totalSaved(entries.length),
       });
 
     await interaction.editReply({ embeds: [successEmbed] });
@@ -106,7 +112,7 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
     logger.error(`Błąd podczas pobierania nadchodzących urodzin: ${error}`);
     await interaction.editReply({
       embeds: [
-        errorEmbed.setDescription('Wystąpił błąd podczas pobierania nadchodzących urodzin.'),
+        errorEmbed.setDescription(messages.upcomingError),
       ],
     });
   }

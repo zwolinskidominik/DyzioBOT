@@ -2,6 +2,8 @@ import { Client, TextChannel, MessageMentionOptions, Snowflake } from 'discord.j
 import { LevelConfigModel } from '../models/LevelConfig';
 import { syncRewardRoles } from './rewardRoles';
 import logger from '../utils/logger';
+import { getGuildLanguage } from '../i18n/guildLanguage';
+import { levelMessages } from '../i18n/messages/levels';
 
 export async function notifyLevelUp(c: Client, gid: string, uid: string, lvl: number) {
   const cfg = await LevelConfigModel.findOne({ guildId: gid }).lean();
@@ -32,7 +34,8 @@ export async function notifyLevelUp(c: Client, gid: string, uid: string, lvl: nu
   // Opt-out semantics (default true) - istniejące configi bez tego pola mają
   // działać tak jak wcześniej (wiadomość o nagrodzie zawsze włączona).
   if (rewardForLevel && cfg.enableRewardMessages !== false) {
-    const tpl = rewardForLevel.rewardMessage?.trim() || cfg.rewardMessage?.trim() || '🎉 {user} zdobył nową rolę {roleId} za poziom **{level}**!';
+    const tpl = rewardForLevel.rewardMessage?.trim() || cfg.rewardMessage?.trim() ||
+      levelMessages[await getGuildLanguage(gid)].reward;
 
     await ch
       .send({

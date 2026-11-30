@@ -1,3 +1,6 @@
+import { ticketMessages } from '../../i18n/messages/tickets';
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import type { Lang } from '../../i18n';
 import {
   ButtonBuilder,
   ActionRowBuilder,
@@ -70,10 +73,12 @@ export default async function run(interaction: Interaction): Promise<void | bool
 }
 
 async function handleTicketCreation(interaction: StringSelectMenuInteraction): Promise<void> {
+  const lang = await getGuildLanguage(interaction.guild?.id);
+  const messages = ticketMessages[lang];
   const guildId = interaction.guild?.id;
   if (!guildId) {
     await interaction.editReply({
-      content: 'Ta funkcja działa tylko na serwerze.',
+      content: messages.guildOnly,
     });
     return;
   }
@@ -84,6 +89,7 @@ async function handleTicketCreation(interaction: StringSelectMenuInteraction): P
     selectedTypeId,
     interaction.user.id,
     interaction.user.username,
+    lang,
   );
 
   if (!result.ok) {
@@ -98,7 +104,7 @@ async function handleTicketCreation(interaction: StringSelectMenuInteraction): P
 
   if (!isCategory) {
     await interaction.editReply({
-      content: 'Nie znaleziono kategorii, którą skonfigurowałeś. Skontaktuj się z administracją.',
+      content: messages.categoryMissing,
     });
     return;
   }
@@ -114,7 +120,7 @@ async function handleTicketCreation(interaction: StringSelectMenuInteraction): P
   } catch (error) {
     logger.error(`Błąd podczas tworzenia ticketu: ${error}`);
     await interaction.editReply({
-      content: 'Wystąpił błąd podczas tworzenia zgłoszenia. Spróbuj ponownie później.',
+      content: messages.creationError,
     });
     return;
   }
@@ -128,32 +134,34 @@ async function handleTicketCreation(interaction: StringSelectMenuInteraction): P
   }
 
   await interaction.editReply({
-    content: `Stworzono zgłoszenie: 🎫 ${ticketChannel}`,
+    content: messages.created(String(ticketChannel)),
   });
 }
 
-function createTicketButtons(): ActionRowBuilder<ButtonBuilder> {
+function createTicketButtons(lang: Lang): ActionRowBuilder<ButtonBuilder> {
+  const messages = ticketMessages[lang];
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
       .setCustomId(BUTTON_IDS.TAKE_TICKET)
-      .setLabel('Zajmij zgłoszenie')
+      .setLabel(messages.claim)
       .setStyle(ButtonStyle.Primary),
     new ButtonBuilder()
       .setCustomId(BUTTON_IDS.CLOSE_TICKET)
-      .setLabel('Zamknij zgłoszenie')
+      .setLabel(messages.close)
       .setStyle(ButtonStyle.Danger)
   );
 }
 
-function createConfirmButtons(): ActionRowBuilder<ButtonBuilder> {
+function createConfirmButtons(lang: Lang): ActionRowBuilder<ButtonBuilder> {
+  const messages = ticketMessages[lang];
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
       .setCustomId(BUTTON_IDS.CONFIRM_CLOSE)
-      .setLabel('Potwierdź zamknięcie')
+      .setLabel(messages.confirmClose)
       .setStyle(ButtonStyle.Danger),
     new ButtonBuilder()
       .setCustomId(BUTTON_IDS.CANCEL_CLOSE)
-      .setLabel('Anuluj')
+      .setLabel(messages.cancel)
       .setStyle(ButtonStyle.Secondary)
   );
 }
@@ -249,10 +257,12 @@ async function sendTicketMessages(
   channel: TextChannel,
   ticketType: ITicketType,
 ): Promise<void> {
-  const attachment = await getTicketBannerAttachment(ticketType);
+  const lang = await getGuildLanguage(interaction.guild?.id);
+  const messages = ticketMessages[lang];
+  const attachment = await getTicketBannerAttachment(ticketType, lang);
   const ticketImage = attachment ? createAttachmentFromBuffer(attachment.buffer, attachment.filename) : null;
 
-  const description = (ticketType.description || 'Witaj {user}!').replace(
+  const description = (ticketType.description || messages.welcome).replace(
     /\{user\}/g,
     `${interaction.user}`,
   );
@@ -263,7 +273,7 @@ async function sendTicketMessages(
     color: ticketType.color,
     thumbnail: ticketType.thumbnail || interaction.guild?.iconURL() || undefined,
     ...(attachment ? { image: `attachment://${attachment.filename}` } : {}),
-    footerText: `Ticket utworzony przez ${interaction.user.tag}`,
+    footerText: messages.openedBy(interaction.user.tag),
     footerIcon: interaction.user.displayAvatarURL(),
   }).setTimestamp();
 
@@ -285,11 +295,13 @@ async function sendTicketMessages(
   await channel.send({
     embeds: [welcomeEmbed],
     ...(ticketImage ? { files: [ticketImage] } : {}),
-    components: [createTicketButtons()],
+    components: [createTicketButtons(lang)],
   });
 }
 
 async function handleTakeTicket(interaction: ButtonInteraction): Promise<void> {
+  const lang = await getGuildLanguage(interaction.guild?.id);
+  const messages = ticketMessages[lang];
   const channelId = interaction.channel?.id;
   if (!channelId) return;
 
@@ -297,14 +309,14 @@ async function handleTakeTicket(interaction: ButtonInteraction): Promise<void> {
 
   if (!isStaff) {
     await interaction.followUp({
-      content: 'Nie masz uprawnień do zajmowania zgłoszeń!',
+      content: messages.claimDenied,
       flags: MessageFlags.Ephemeral,
     });
     return;
   }
 
   try {
-    const result = await takeTicket(channelId, interaction.guild!.id, interaction.user.id);
+    const result = await takeTicket(channelId, interaction.guild!.id, interaction.user.id, lang);
 
     if (!result.ok) {
       await interaction.followUp({
@@ -314,22 +326,23 @@ async function handleTakeTicket(interaction: ButtonInteraction): Promise<void> {
       return;
     }
 
-    await updateTakeTicketButton(interaction);
+    await updateTakeTicketButton(interaction, lang);
 
     await interaction.followUp({
-      content: `${interaction.user} zajął(ęła) się tym zgłoszeniem!`,
+      content: messages.claimedBy(String(interaction.user)),
     });
   } catch (error) {
     logger.error(`Błąd podczas zajmowania ticketu: ${error}`);
     await interaction.followUp({
-      content: 'Wystąpił błąd podczas zajmowania zgłoszenia.',
+      content: messages.claimError,
       flags: MessageFlags.Ephemeral,
     });
   }
 }
 
 
-async function updateTakeTicketButton(interaction: ButtonInteraction): Promise<void> {
+async function updateTakeTicketButton(interaction: ButtonInteraction, lang: Lang): Promise<void> {
+  const messages = ticketMessages[lang];
   const oldComponents = interaction.message?.components;
   if (!oldComponents?.length) return;
 
@@ -346,7 +359,7 @@ async function updateTakeTicketButton(interaction: ButtonInteraction): Promise<v
         .setStyle(comp.style as number);
 
       if (comp.customId === BUTTON_IDS.TAKE_TICKET) {
-        newButton.setDisabled(true).setLabel('Zajęto');
+        newButton.setDisabled(true).setLabel(messages.claimed);
       }
 
       newActionRow.addComponents(newButton);
@@ -357,6 +370,8 @@ async function updateTakeTicketButton(interaction: ButtonInteraction): Promise<v
 }
 
 async function handleCloseTicket(interaction: ButtonInteraction): Promise<void> {
+  const lang = await getGuildLanguage(interaction.guild?.id);
+  const messages = ticketMessages[lang];
   const channelId = interaction.channel?.id;
   if (!channelId) return;
 
@@ -364,23 +379,25 @@ async function handleCloseTicket(interaction: ButtonInteraction): Promise<void> 
 
   if (!isStaff && !isCreator) {
     await interaction.followUp({
-      content: 'Nie masz uprawnień do zamykania tego zgłoszenia!',
+      content: messages.closeDenied,
       flags: MessageFlags.Ephemeral,
     });
     return;
   }
 
-  const confirmRow = createConfirmButtons();
+  const confirmRow = createConfirmButtons(lang);
   await interaction.followUp({
-    content: 'Czy na pewno chcesz zamknąć to zgłoszenie?',
+    content: messages.closePrompt,
     components: [confirmRow],
     flags: MessageFlags.Ephemeral,
   });
 }
 
 async function handleConfirmClose(interaction: ButtonInteraction): Promise<void> {
+  const lang = await getGuildLanguage(interaction.guild?.id);
+  const messages = ticketMessages[lang];
   await interaction.followUp({
-    content: 'Zgłoszenie zostanie zamknięte za 5 sekund...',
+    content: messages.closingSoon,
     flags: MessageFlags.Ephemeral,
   });
 
@@ -390,7 +407,7 @@ async function handleConfirmClose(interaction: ButtonInteraction): Promise<void>
   const closeTimer = setTimeout(async () => {
     try {
       if (channel) {
-        await finalizeTicketClosure(channel, `zamknięte ręcznie przez ${closedBy}`);
+        await finalizeTicketClosure(channel, messages.manualCloseReason(closedBy));
       }
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : String(error);

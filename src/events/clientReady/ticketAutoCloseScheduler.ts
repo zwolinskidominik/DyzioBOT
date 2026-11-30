@@ -1,3 +1,5 @@
+import { ticketMessages } from '../../i18n/messages/tickets';
+import { getGuildLanguage } from '../../i18n/guildLanguage';
 import { Client, TextChannel } from 'discord.js';
 import { schedule } from 'node-cron';
 import { CRON } from '../../config/constants/cron';
@@ -15,6 +17,7 @@ export default async function run(client: Client): Promise<void> {
         for (const group of groups) {
           const guild = client.guilds.cache.get(group.guildId);
           if (!guild) continue;
+          const messages = ticketMessages[await getGuildLanguage(guild.id)];
 
           for (const channelId of group.channelIds) {
             try {
@@ -26,7 +29,7 @@ export default async function run(client: Client): Promise<void> {
               );
               await finalizeTicketClosure(
                 channel as TextChannel,
-                `automatyczne zamknięcie po ${group.autoCloseHours}h bezczynności`,
+                messages.idleCloseReason(group.autoCloseHours),
               );
             } catch (err) {
               logger.warn(`[TICKET AUTOCLOSE] Błąd zamykania ticketu ${channelId}: ${err}`);

@@ -1,3 +1,5 @@
+import { birthdayMessages } from '../i18n/messages/birthdays';
+import { intlLocale, DEFAULT_LANG, type Lang } from '../i18n';
 import { BirthdayModel, BirthdayDocument } from '../models/Birthday';
 import { BirthdayConfigurationModel } from '../models/BirthdayConfiguration';
 import type { IParsedDateResult } from '../interfaces/Birthday';
@@ -39,7 +41,8 @@ export interface BirthdayConfigData {
 
 /* ── Date parsing (pure, shared between commands) ────────────────── */
 
-export function parseBirthdayDate(dateString: string): IParsedDateResult {
+export function parseBirthdayDate(dateString: string, lang: Lang = DEFAULT_LANG): IParsedDateResult {
+  const messages = birthdayMessages[lang];
   let date: Date;
   let yearSpecified = true;
 
@@ -55,7 +58,7 @@ export function parseBirthdayDate(dateString: string): IParsedDateResult {
       isValid: false,
       date: null,
       yearSpecified: false,
-      errorMessage: 'Niepoprawny format daty. Użyj formatu `DD-MM-YYYY` lub `DD-MM`.',
+      errorMessage: messages.invalidFormat,
     };
   }
 
@@ -64,7 +67,7 @@ export function parseBirthdayDate(dateString: string): IParsedDateResult {
       isValid: false,
       date: null,
       yearSpecified: false,
-      errorMessage: 'Niepoprawna data. Użyj prawidłowej daty w formacie `DD-MM-YYYY` lub `DD-MM`.',
+      errorMessage: messages.invalidDate,
     };
   }
 
@@ -77,12 +80,15 @@ export async function setBirthday(params: {
   guildId: string;
   userId: string;
   dateString: string;
+  lang?: Lang;
 }): Promise<ServiceResult<BirthdayData>> {
   const { guildId, userId, dateString } = params;
 
-  const parsed = parseBirthdayDate(dateString);
+  const lang = params.lang ?? DEFAULT_LANG;
+  const messages = birthdayMessages[lang];
+  const parsed = parseBirthdayDate(dateString, lang);
   if (!parsed.isValid || !parsed.date) {
-    return fail('INVALID_DATE', parsed.errorMessage || 'Niepoprawna data.');
+    return fail('INVALID_DATE', parsed.errorMessage || messages.invalidDateFallback);
   }
 
   const filter = { userId, guildId };
@@ -212,8 +218,9 @@ export async function getBirthdayConfigs(): Promise<ServiceResult<BirthdayConfig
 
 /* ── Helpers (pure, exported for commands) ───────────────────────── */
 
-export function getDaysForm(days: number): string {
-  return days === 1 ? 'dzień' : 'dni';
+export function getDaysForm(days: number, lang: Lang = DEFAULT_LANG): string {
+  const messages = birthdayMessages[lang];
+  return days === 1 ? messages.day : messages.days;
 }
 
 /**
@@ -225,7 +232,9 @@ export function formatBirthdayConfirmation(
   userId: string,
   date: Date,
   yearSpecified: boolean,
+  lang: Lang = DEFAULT_LANG,
 ): string {
+  const messages = birthdayMessages[lang];
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
@@ -249,7 +258,7 @@ export function formatBirthdayConfirmation(
 
   const diffDays = Math.round((utcNextBirthday - utcToday) / (1000 * 60 * 60 * 24));
 
-  const formattedDate = nextBirthday.toLocaleDateString('pl-PL', {
+  const formattedDate = nextBirthday.toLocaleDateString(intlLocale(lang), {
     day: '2-digit',
     month: 'long',
     year: 'numeric',
@@ -261,10 +270,12 @@ export function formatBirthdayConfirmation(
   }
 
   if (diffDays === 0) {
-    return `Zanotowano, **${ageMessage}** urodziny <@!${userId}> są dziś! Wszystkiego najlepszego! ${birthdayEmoji}`;
+    return yearSpecified
+      ? messages.confirmedTodayWithAge(ageMessage, userId, birthdayEmoji)
+      : messages.confirmedToday(ageMessage, userId, birthdayEmoji);
   }
 
   return yearSpecified
-    ? `Zanotowano, **${ageMessage}** urodziny <@!${userId}> już za **${diffDays}** ${getDaysForm(diffDays)}, **${formattedDate}** 🎂.`
-    : `Zanotowano, **Następne** urodziny <@!${userId}> są za **${diffDays}** ${getDaysForm(diffDays)}, **${formattedDate}** 🎂.`;
+    ? messages.confirmedWithAge(ageMessage, userId, diffDays, getDaysForm(diffDays, lang), formattedDate)
+    : messages.confirmed(userId, diffDays, getDaysForm(diffDays, lang), formattedDate);
 }

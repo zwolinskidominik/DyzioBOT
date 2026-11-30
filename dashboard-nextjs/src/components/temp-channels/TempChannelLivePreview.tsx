@@ -10,6 +10,7 @@ export type TempChannelType = "panel" | "standard";
 
 interface TempChannelLivePreviewProps {
   type: TempChannelType;
+  botLanguage?: 'pl' | 'en';
 }
 
 const PANEL_BUTTONS: { label: string; emoji: string; className: string }[] = [
@@ -21,10 +22,11 @@ const PANEL_BUTTONS: { label: string; emoji: string; className: string }[] = [
 ];
 
 /** Live, illustrative preview of what a newly created temp channel will look like. */
-export function TempChannelLivePreview({ type }: TempChannelLivePreviewProps) {
+export function TempChannelLivePreview({ type, botLanguage = 'pl' }: TempChannelLivePreviewProps) {
   const [timestamp, setTimestamp] = useState<string | null>(null);
   const { lang } = useLang();
   const t = useMessages(tempChannelsMessages).preview;
+  const en = botLanguage === 'en';
 
   useEffect(() => {
     const now = new Date();
@@ -35,7 +37,7 @@ export function TempChannelLivePreview({ type }: TempChannelLivePreviewProps) {
     <div className="space-y-2 rounded-md bg-[#313338] p-4">
       <div className="flex items-center gap-2 text-xs text-[#8d94a8]">
         <Hash className="h-3 w-3" />
-        <span>Kanał-Twoja Nazwa</span>
+        <span>{en ? 'Channel - ExampleUser' : 'Kanał - PrzykładowyUser'}</span>
       </div>
 
       {type === "panel" ? (
@@ -51,8 +53,10 @@ export function TempChannelLivePreview({ type }: TempChannelLivePreviewProps) {
             </div>
 
             <div className="space-y-1 rounded border-l-4 border-[#5865f2] bg-[#2b2d31] py-2.5 pl-3 pr-3">
-              <p className="text-sm font-semibold text-white/90">⚙️ Panel zarządzania kanałem</p>
-              <p className="text-xs text-[#8d94a8]">Użyj przycisków poniżej, aby zarządzać tym kanałem głosowym.</p>
+              <p className="text-sm font-semibold text-white/90">{en ? '⚙️ Channel control panel' : '⚙️ Panel zarządzania kanałem'}</p>
+              <p className="text-xs text-[#8d94a8]">
+                {en ? 'Use the buttons below to manage this voice channel' : 'Użyj przycisków poniżej, aby zarządzać tym kanałem głosowym'}
+              </p>
             </div>
 
             <div className="flex flex-wrap gap-1.5 pt-0.5">
@@ -62,7 +66,7 @@ export function TempChannelLivePreview({ type }: TempChannelLivePreviewProps) {
                   className={`flex items-center gap-1 rounded px-2 py-1 text-xs font-medium ${btn.className}`}
                 >
                   <span>{btn.emoji}</span>
-                  {btn.label}
+                  {en && btn.label === 'Nazwa' ? 'Name' : btn.label}
                 </span>
               ))}
             </div>

@@ -1,3 +1,5 @@
+import { DEFAULT_LANG, intlLocale, type Lang } from '../i18n';
+import { levelMessages } from '../i18n/messages/levels';
 import { createCanvas, Canvas } from '@napi-rs/canvas';
 import { Ctx2D, registerProjectFonts, loadImageWithTimeout, roundRect, formatNumberDotSep } from './canvasHelpers';
 import logger from './logger';
@@ -10,6 +12,7 @@ interface RankCardOptions {
   totalXP: number;
   rank: number;
   avatarURL: string;
+  lang?: Lang;
   /** Kolor motywu karty (hex, np. '#3b82f6'). Domyślnie niebieski. */
   themeColor?: string;
   /** Czy pokazywać blok RANK obok LVL. Domyślnie true. */
@@ -332,9 +335,9 @@ export class CanvasRankCard {
     this.ctx.fillText(this.options.username, usernameX, usernameY);
 
     const xpY = 150;
-    const currentXPText = `${this.options.currentXP.toLocaleString('pl-PL')} `;
+    const currentXPText = `${this.options.currentXP.toLocaleString(intlLocale(this.options.lang ?? DEFAULT_LANG))} `;
     const slashText = '/ ';
-    const requiredXPText = `${this.options.requiredXP.toLocaleString('pl-PL')} xp`;
+    const requiredXPText = `${this.options.requiredXP.toLocaleString(intlLocale(this.options.lang ?? DEFAULT_LANG))} xp`;
 
     this.ctx.font = 'bold 34px Inter, "Segoe UI", Arial, sans-serif';
     this.ctx.textAlign = 'right';
@@ -434,7 +437,9 @@ export class CanvasRankCard {
     const progressWidth = this.width - 240;
     const progressHeight = 35;
 
-    const totalText = `Razem: ${formatNumberDotSep(this.options.totalXP)} XP`;
+    const lang = this.options.lang ?? DEFAULT_LANG;
+    const xp = lang === 'pl' ? formatNumberDotSep(this.options.totalXP) : this.options.totalXP.toLocaleString(intlLocale(lang));
+    const totalText = levelMessages[lang].totalXp(xp);
     const totalX = progressX + progressWidth / 2;
     const totalY = progressY + progressHeight / 2 + 5;
 

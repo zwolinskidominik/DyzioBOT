@@ -105,6 +105,7 @@ const EMPTY_DRAFT: TicketTypeDraft = {
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
 interface TicketTypeDrawerProps {
+  botLanguage?: 'pl' | 'en';
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initialType: TicketTypeDraft | null;
@@ -113,7 +114,7 @@ interface TicketTypeDrawerProps {
   onSave: (draft: TicketTypeDraft) => void | Promise<void>;
 }
 
-export function TicketTypeDrawer({ open, onOpenChange, initialType, roles, saving, onSave }: TicketTypeDrawerProps) {
+export function TicketTypeDrawer({ open, onOpenChange, initialType, roles, saving, onSave, botLanguage }: TicketTypeDrawerProps) {
   const [draft, setDraft] = useState<TicketTypeDraft>(EMPTY_DRAFT);
   const e = useMessages(ticketsMessages).editor;
   const dt = useMessages(ticketsMessages).drawer;
@@ -395,7 +396,7 @@ export function TicketTypeDrawer({ open, onOpenChange, initialType, roles, savin
                 <span className="h-2 w-2 rounded-full bg-emerald-500" />
                 {dt.welcome}
               </div>
-              <TicketLivePreview type={draft} />
+              <TicketLivePreview type={draft} botLanguage={botLanguage} />
             </div>
           </div>
         </div>

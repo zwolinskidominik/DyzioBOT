@@ -25,6 +25,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { SlideIn } from "@/components/ui/animated";
 import { fetchGuildData } from "@/lib/cache";
 import { fetchWithAuth } from "@/lib/fetchWithAuth";
+import { fetchGuildBotLanguage } from "@/lib/guildBotLanguage";
 import { cn } from "@/lib/utils";
 import { toSortedDiscordChannels, toSortedDiscordRoles } from "@/lib/discordOrdering";
 import { deriveRankCardPalette } from "@/lib/rankCardPalette";
@@ -277,7 +278,15 @@ const RANK_CARD_SAMPLE = {
  * odpowiada temu, co użytkownicy zobaczą po użyciu /level na Discordzie.
  * Renderowane w 100% po stronie przeglądarki — bez zależności od `canvas`.
  */
-function RankCardPreviewSvg({ themeColor, showRank }: { themeColor: string; showRank: boolean }) {
+function RankCardPreviewSvg({ themeColor, showRank, botLanguage }: {
+  themeColor: string;
+  showRank: boolean;
+  botLanguage: 'pl' | 'en';
+}) {
+  const locale = botLanguage === 'en' ? 'en-US' : 'pl-PL';
+  const totalXp = botLanguage === 'en'
+    ? `Total: ${RANK_CARD_SAMPLE.totalXP.toLocaleString(locale)} XP`
+    : `Razem: ${RANK_CARD_SAMPLE.totalXP.toLocaleString(locale).replace(/,/g, ".")} XP`;
   const palette = deriveRankCardPalette(themeColor);
   const progressX = 210;
   const progressY = 165;
@@ -315,8 +324,8 @@ function RankCardPreviewSvg({ themeColor, showRank }: { themeColor: string; show
         </text>
 
         <text x={rankEndX} y={150} fontSize={34} fontWeight={700} textAnchor="end">
-          <tspan fill="#ffffff">{RANK_CARD_SAMPLE.currentXP.toLocaleString("pl-PL")} </tspan>
-          <tspan fill="#7f8381">/ {RANK_CARD_SAMPLE.requiredXP.toLocaleString("pl-PL")} xp</tspan>
+          <tspan fill="#ffffff">{RANK_CARD_SAMPLE.currentXP.toLocaleString(locale)} </tspan>
+          <tspan fill="#7f8381">/ {RANK_CARD_SAMPLE.requiredXP.toLocaleString(locale)} xp</tspan>
         </text>
 
         <text x={rankEndX} y={75} textAnchor="end">
@@ -342,7 +351,7 @@ function RankCardPreviewSvg({ themeColor, showRank }: { themeColor: string; show
           fill="#ffffff"
           textAnchor="middle"
         >
-          {`Razem: ${RANK_CARD_SAMPLE.totalXP.toLocaleString("pl-PL").replace(/,/g, ".")} XP`}
+          {totalXp}
         </text>
       </svg>
     </div>
@@ -393,6 +402,7 @@ export default function LevelsPage() {
   const [roles, setRoles] = useState<Role[]>([]);
 
   const [config, setConfig] = useState<LevelConfig>({ ...DEFAULT_CONFIG, guildId });
+  const [botLanguage, setBotLanguage] = useState<'pl' | 'en'>('pl');
   const savedRef = useRef<LevelConfig>({ ...DEFAULT_CONFIG, guildId });
 
   const [openSections, setOpenSections] = useState<Record<SectionKey, boolean>>({
@@ -429,11 +439,13 @@ export default function LevelsPage() {
       try {
         setLoading(true);
 
-        const [channelsData, rolesData, configRes] = await Promise.all([
+        const [channelsData, rolesData, configRes, language] = await Promise.all([
           fetchGuildData<unknown[]>(guildId, 'channels', `/api/discord/guild/${guildId}/channels`),
           fetchGuildData<unknown[]>(guildId, 'roles', `/api/discord/guild/${guildId}/roles`),
           fetchWithAuth(`/api/guild/${guildId}/levels/config`, { next: { revalidate: 600 } }),
+          fetchGuildBotLanguage(guildId),
         ]);
+        setBotLanguage(language);
 
         if (channelsData) {
           setChannels(toSortedDiscordChannels(channelsData).map((c) => ({ id: c.id, name: c.name, type: c.type })));
@@ -952,7 +964,11 @@ export default function LevelsPage() {
                   <p className="text-xs font-semibold uppercase tracking-wide text-[#8d94a8]">{t.cardPreview}</p>
                   <p className={helperClass}>{t.cardPreviewHint}</p>
                 </div>
-                <RankCardPreviewSvg themeColor={config.cardThemeColor} showRank={config.showRankBadge} />
+                <RankCardPreviewSvg
+                  themeColor={config.cardThemeColor}
+                  showRank={config.showRankBadge}
+                  botLanguage={botLanguage}
+                />
               </div>
             </div>
           </SettingRow>

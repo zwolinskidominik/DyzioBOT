@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { toSortedDiscordChannels } from "@/lib/discordOrdering";
 import EmbedColorPicker from "@/components/EmbedColorPicker";
 import { SuggestionEmbedPreview, type SuggestionVotingFormat } from "@/components/suggestions/SuggestionEmbedPreview";
+import { fetchGuildBotLanguage } from "@/lib/guildBotLanguage";
 import { useDirtyState } from "@/components/DirtyStateProvider";
 import { useMessages } from "@/i18n/LanguageProvider";
 import { suggestionsMessages } from "@/i18n/messages/suggestions";
@@ -79,6 +80,7 @@ export default function SuggestionsPage() {
   const [saving, setSaving] = useState(false);
   const [channels, setChannels] = useState<Channel[]>([]);
   const [config, setConfig] = useState<SuggestionConfig | null>(null);
+  const [botLanguage, setBotLanguage] = useState<'pl' | 'en'>('pl');
   const [enabled, setEnabled] = useState(false);
   const [selectedChannelId, setSelectedChannelId] = useState("");
   const [votingFormat, setVotingFormat] = useState<SuggestionVotingFormat>("bar");
@@ -108,10 +110,12 @@ export default function SuggestionsPage() {
           channelsPromise = fetch(`/api/discord/guild/${guildId}/channels`);
         }
 
-        const [channelsRes, configRes] = await Promise.all([
+        const [channelsRes, configRes, language] = await Promise.all([
           channelsPromise,
           fetch(`/api/guild/${guildId}/suggestions/config`),
+          fetchGuildBotLanguage(guildId),
         ]);
+        setBotLanguage(language);
 
         if (channelsRes.ok) {
           const channelsData = toSortedDiscordChannels(await channelsRes.json()) as Channel[];
@@ -466,6 +470,7 @@ export default function SuggestionsPage() {
               </CardHeader>
               <CardContent>
                 <SuggestionEmbedPreview
+                  botLanguage={botLanguage}
                   votingFormat={votingFormat}
                   anonymous={anonymous}
                   embedColor={previewColor ?? embedColor}

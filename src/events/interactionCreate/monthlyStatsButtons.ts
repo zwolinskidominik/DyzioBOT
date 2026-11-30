@@ -1,3 +1,6 @@
+import { monthlyStatsMessages, getMonthlyStatsMonth } from '../../i18n/messages/monthlyStats';
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { intlLocale } from '../../i18n';
 import { ButtonInteraction, MessageFlags } from 'discord.js';
 import { getBotConfig } from '../../config/bot';
 import { createBaseEmbed } from '../../utils/embedHelpers';
@@ -6,7 +9,6 @@ import {
   getPersonalStats,
   getMonthString,
   formatVoiceTime,
-  MONTH_NAMES,
 } from '../../services/monthlyStatsService';
 import logger from '../../utils/logger';
 
@@ -30,14 +32,16 @@ async function handleDetails(
   monthStr: string
 ): Promise<void> {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const lang = await getGuildLanguage(guildId);
+  const messages = monthlyStatsMessages[lang];
 
   try {
     const [year, monthNum] = monthStr.split('-');
-    const monthName = MONTH_NAMES[monthNum] || 'NIEZNANY';
+    const monthName = getMonthlyStatsMonth(monthNum, lang);
 
     const prevMonthStr = getMonthString(new Date(monthStr + '-01'), 1);
     const [prevYear, prevMonthNum] = prevMonthStr.split('-');
-    const prevMonthName = MONTH_NAMES[prevMonthNum] || 'NIEZNANY';
+    const prevMonthName = getMonthlyStatsMonth(prevMonthNum, lang);
 
     const [currentResult, prevResult] = await Promise.all([
       getPersonalStats(guildId, userId, monthStr),
@@ -46,7 +50,7 @@ async function handleDetails(
 
     if (!currentResult.ok) {
       await interaction.editReply({
-        content: `❌ Nie masz żadnych statystyk za ${monthName} ${year}.`,
+        content: messages.noStats(monthName, year),
       });
       return;
     }
@@ -77,8 +81,8 @@ async function handleDetails(
     };
 
     const formatDiff = (diff: number, prefix: string = '') => {
-      if (diff > 0) return `+${diff.toLocaleString('pl-PL')}${prefix}`;
-      if (diff < 0) return `${diff.toLocaleString('pl-PL')}${prefix}`;
+      if (diff > 0) return `+${diff.toLocaleString(intlLocale(lang))}${prefix}`;
+      if (diff < 0) return `${diff.toLocaleString(intlLocale(lang))}${prefix}`;
       return `${diff}${prefix}`;
     };
 
@@ -98,27 +102,27 @@ async function handleDetails(
 
     const embed = createBaseEmbed({
       color: COLORS.GIVEAWAY,
-      title: `📊 Twoje statystyki - ${monthName} ${year}`,
+      title: messages.statsTitle(monthName, year),
       description: `<@${userId}>`,
       footerText: `\u200b\nvs ${prevMonthName} ${prevYear}`,
     }).addFields(
         {
-          name: '💬 Wiadomości',
+          name: messages.messagesLabel,
           value: prev
-            ? `**${current.messageCount.toLocaleString('pl-PL')}** (${formatDiff(messageDiff)})\n${rankDiffMsg !== 0 ? `${getRankEmoji(rankDiffMsg)} ` : ''}#${currentMessageRank} Miejsce${rankDiffMsg !== 0 ? ` (${formatDiff(rankDiffMsg)})` : ''}`
-            : `**${current.messageCount.toLocaleString('pl-PL')}** wiadomości\n🆕 #${currentMessageRank} Miejsce`,
+            ? messages.rankWithChange(current.messageCount.toLocaleString(intlLocale(lang)), formatDiff(messageDiff), rankDiffMsg !== 0 ? `${getRankEmoji(rankDiffMsg)} ` : '', currentMessageRank, rankDiffMsg !== 0 ? ` (${formatDiff(rankDiffMsg)})` : '')
+            : messages.newMessageRank(current.messageCount.toLocaleString(intlLocale(lang)), currentMessageRank),
           inline: true,
         },
         {
-          name: '🎤 Kanały głosowe',
+          name: messages.voiceLabel,
           value: prev
-            ? `**${formatVoiceTime(current.voiceMinutes)}** (${formatVoiceDiff(voiceDiff)})\n${rankDiffVoice !== 0 ? `${getRankEmoji(rankDiffVoice)} ` : ''}#${currentVoiceRank} Miejsce${rankDiffVoice !== 0 ? ` (${formatDiff(rankDiffVoice)})` : ''}`
-            : `**${formatVoiceTime(current.voiceMinutes)}**\n🆕 #${currentVoiceRank} Miejsce`,
+            ? messages.rankWithChange(formatVoiceTime(current.voiceMinutes), formatVoiceDiff(voiceDiff), rankDiffVoice !== 0 ? `${getRankEmoji(rankDiffVoice)} ` : '', currentVoiceRank, rankDiffVoice !== 0 ? ` (${formatDiff(rankDiffVoice)})` : '')
+            : messages.newVoiceRank(formatVoiceTime(current.voiceMinutes), currentVoiceRank),
           inline: true,
         },
         {
-          name: '📈 Udział',
-          value: `**${messagePercentage}%** wszystkich wiadomości`,
+          name: messages.share,
+          value: messages.messageShare(messagePercentage),
           inline: false,
         }
       );
@@ -127,7 +131,7 @@ async function handleDetails(
   } catch (error) {
     logger.error(`Error in handleDetails: ${error}`);
     await interaction.editReply({
-      content: '❌ Wystąpił błąd podczas pobierania statystyk.',
+      content: messages.detailsError,
     });
   }
 }

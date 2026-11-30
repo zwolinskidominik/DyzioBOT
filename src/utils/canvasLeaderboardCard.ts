@@ -1,3 +1,5 @@
+import { DEFAULT_LANG, type Lang } from '../i18n';
+import { levelMessages } from '../i18n/messages/levels';
 import { createCanvas, loadImage, Canvas } from '@napi-rs/canvas';
 import { xpForLevel, deltaXp } from './levelMath';
 import { getBotConfig } from '../config/bot';
@@ -17,6 +19,7 @@ interface LeaderboardCardOptions {
   guildName: string;
   page?: number;
   botId: string;
+  lang?: Lang;
 }
 
 export class CanvasLeaderboardCard {
@@ -78,21 +81,22 @@ export class CanvasLeaderboardCard {
   }
 
   private drawHeader() {
+    const messages = levelMessages[this.options.lang ?? DEFAULT_LANG];
     this.ctx.fillStyle = this.colors.textPrimary;
     this.ctx.font = '48px Daydream, "Segoe UI", Arial, sans-serif';
     this.ctx.textAlign = 'center';
     
-    const topkaWidth = this.ctx.measureText('TOPKA').width;
-    const leveliWidth = this.ctx.measureText('LEVELI').width;
+    const topkaWidth = this.ctx.measureText(messages.leaderboardHeading).width;
+    const leveliWidth = this.ctx.measureText(messages.leaderboardLabel).width;
     const gap = 30;
     
     const totalWidth = topkaWidth + gap + leveliWidth;
     const startX = (this.width - totalWidth) / 2;
     
     this.ctx.textAlign = 'left';
-    this.ctx.fillText('TOPKA', startX, 60);
+    this.ctx.fillText(messages.leaderboardHeading, startX, 60);
     
-    this.ctx.fillText('LEVELI', startX + topkaWidth + gap, 60);
+    this.ctx.fillText(messages.leaderboardLabel, startX + topkaWidth + gap, 60);
     
     this.ctx.textAlign = 'center';
 

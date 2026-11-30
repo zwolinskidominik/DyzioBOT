@@ -1,3 +1,5 @@
+import { wrappedMessages, wrappedUnit } from '../i18n/messages/wrapped';
+import { DEFAULT_LANG, intlLocale, type Lang } from '../i18n';
 import { Guild, GuildMember } from 'discord.js';
 import mongoose from 'mongoose';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
@@ -246,15 +248,6 @@ function drawGlow(ctx: Ctx2D, cx: number, cy: number, side: number, rgb: string,
 }
 
 /** Polska odmiana: 1 członek, 2 członków… (1:1 z dashboard-nextjs/src/lib/plural.ts). */
-function plural(n: number, forms: [string, string, string]): string {
-  const abs = Math.abs(n);
-  const last = abs % 10;
-  const last2 = abs % 100;
-  if (abs === 1) return forms[0];
-  if (last >= 2 && last <= 4 && (last2 < 12 || last2 > 14)) return forms[1];
-  return forms[2];
-}
-
 function fillAvatarFallback(ctx: Ctx2D, cx: number, cy: number, size: number, index: number): void {
   const [c1, c2] = AVATAR_FALLBACK_GRADIENTS[index % AVATAR_FALLBACK_GRADIENTS.length];
   const r = size / 2;
@@ -276,7 +269,10 @@ function fillAvatarFallback(ctx: Ctx2D, cx: number, cy: number, size: number, in
  * (line-height: normal ≈ 1.21em, linia bazowa ≈ 0.97em od góry wiersza dla Inter).
  * Zmieniasz układ tutaj → zmień też podgląd w dashboardzie (i odwrotnie).
  */
-export async function renderWrappedCanvas(data: WrappedData, theme: WrappedTheme = DEFAULT_WRAPPED_THEME): Promise<Buffer> {
+export async function renderWrappedCanvas(data: WrappedData, theme: WrappedTheme = DEFAULT_WRAPPED_THEME, lang: Lang = DEFAULT_LANG): Promise<Buffer> {
+  const messages = wrappedMessages[lang];
+  const locale = intlLocale(lang);
+  const formatNumber = (value: number) => lang === 'pl' ? formatNumberDotSep(value) : value.toLocaleString(locale);
   registerProjectFonts();
 
   const { bg, tile: STAT_BG, tileBorder: TILE_BORDER, accent: ACCENT, border: CARD_BORDER, glowA, glowB } = THEME_PALETTES[theme];
@@ -332,16 +328,16 @@ export async function renderWrappedCanvas(data: WrappedData, theme: WrappedTheme
   ctx.font = '400 16px Inter';
   ctx.textAlign = 'center';
   const years = data.ageYears;
-  ctx.fillText(`${years} ${plural(years, ['rok', 'lata', 'lat'])} razem!`, W / 2, 240);
+  ctx.fillText(messages.yearsTogether(years, wrappedUnit(lang, 'years', years)), W / 2, 240);
 
   // ── Kafelki statystyk 3×2 (gap 6, padding 8px 5px, wartość 12px/800, opis 7px) ──
-  const stats: { icon: string; value: number; forms: [string, string, string] }[] = [
-    { icon: '👥', value: data.memberCount, forms: ['członek', 'członków', 'członków'] },
-    { icon: '✉', value: data.totalMessages, forms: ['wiadomość', 'wiadomości', 'wiadomości'] },
-    { icon: '🎙', value: data.totalVoiceHours, forms: ['godzina na VC', 'godziny na VC', 'godzin na VC'] },
-    { icon: '🎉', value: data.totalGiveaways, forms: ['giveaway', 'giveawaye', 'giveawayów'] },
-    { icon: '🔤', value: data.totalWordleGames, forms: ['gra w Wordle', 'gry w Wordle', 'gier w Wordle'] },
-    { icon: '📨', value: data.totalInvites, forms: ['dołączenie', 'dołączenia', 'dołączeń'] },
+  const stats: { icon: string; value: number; label: string }[] = [
+    { icon: '👥', value: data.memberCount, label: wrappedUnit(lang, 'members', data.memberCount) },
+    { icon: '✉', value: data.totalMessages, label: wrappedUnit(lang, 'messages', data.totalMessages) },
+    { icon: '🎙', value: data.totalVoiceHours, label: wrappedUnit(lang, 'voiceHours', data.totalVoiceHours) },
+    { icon: '🎉', value: data.totalGiveaways, label: wrappedUnit(lang, 'giveaways', data.totalGiveaways) },
+    { icon: '🔤', value: data.totalWordleGames, label: wrappedUnit(lang, 'wordleGames', data.totalWordleGames) },
+    { icon: '📨', value: data.totalInvites, label: wrappedUnit(lang, 'joins', data.totalInvites) },
   ];
 
   const GRID_COLS = 3;
@@ -364,7 +360,7 @@ export async function renderWrappedCanvas(data: WrappedData, theme: WrappedTheme
 
     ctx.fillStyle = WHITE;
     ctx.font = '800 24px Inter';
-    await fillTextWithEmoji(ctx, `${stat.icon} ${formatNumberDotSep(stat.value)}`, tx + TILE_W / 2, ty + 41, {
+    await fillTextWithEmoji(ctx, `${stat.icon} ${formatNumber(stat.value)}`, tx + TILE_W / 2, ty + 41, {
       fontSize: 24,
       align: 'center',
       maxWidth: TILE_W - 20,
@@ -373,7 +369,7 @@ export async function renderWrappedCanvas(data: WrappedData, theme: WrappedTheme
     ctx.fillStyle = MUTED;
     ctx.font = '400 14px Inter';
     ctx.textAlign = 'center';
-    ctx.fillText(plural(stat.value, stat.forms), tx + TILE_W / 2, ty + 65);
+    ctx.fillText(stat.label, tx + TILE_W / 2, ty + 65);
   }
 
   const gridRows = Math.ceil(stats.length / GRID_COLS);
@@ -381,9 +377,9 @@ export async function renderWrappedCanvas(data: WrappedData, theme: WrappedTheme
 
   // ── Sekcje top-3 (tytuł 9px/700, wiersze 26px z gap 4, odstęp między sekcjami 8) ──
   const sections: { title: string; users: TopUser[]; format: (value: number) => string }[] = [
-    { title: '💬 Top wiadomości', users: data.topMessages, format: (v) => `${formatNumberDotSep(v)} wiad.` },
-    { title: '🎙 Top głosowe', users: data.topVoice, format: (v) => `${Math.floor(v / 60)}h ${Math.round(v % 60)}m` },
-    { title: '⭐ Top poziom', users: data.topLevel, format: (v) => `${v} lvl` },
+    { title: messages.topMessages, users: data.topMessages, format: (v) => messages.messageShort(formatNumber(v)) },
+    { title: messages.topVoice, users: data.topVoice, format: (v) => `${Math.floor(v / 60)}h ${Math.round(v % 60)}m` },
+    { title: messages.topLevel, users: data.topLevel, format: (v) => `${v} lvl` },
   ];
 
   const TITLE_H = 22;
@@ -407,7 +403,7 @@ export async function renderWrappedCanvas(data: WrappedData, theme: WrappedTheme
       ctx.fillStyle = MUTED;
       ctx.font = '400 18px Inter';
       ctx.textAlign = 'left';
-      ctx.fillText('Brak danych', PAD_X + 16, y + 25);
+      ctx.fillText(messages.noData, PAD_X + 16, y + 25);
       y += 38;
       continue;
     }
@@ -477,7 +473,7 @@ export async function renderWrappedCanvas(data: WrappedData, theme: WrappedTheme
   ctx.fillStyle = MUTED;
   ctx.font = '400 14px Inter';
   ctx.textAlign = 'center';
-  ctx.fillText(`Wygenerowano ${new Date().toLocaleDateString('pl-PL')}`, W / 2, y + 16 + 14);
+  ctx.fillText(messages.generated(new Date().toLocaleDateString(locale)), W / 2, y + 16 + 14);
 
   // ── Ramka karty ──
   ctx.strokeStyle = CARD_BORDER;
@@ -661,11 +657,6 @@ export async function collectPersonalWrappedData(
 
 const PW = 800;
 
-const MONTH_NAMES = [
-  'Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec',
-  'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień',
-];
-
 /**
  * Osobisty Wrapped (przycisk pod Server Wrapped). Ten sam język wizualny co renderWrappedCanvas:
  * miękkie plamy światła, kafelki z obramowaniem w kolorze motywu, emoji jako Twemoji.
@@ -673,7 +664,11 @@ const MONTH_NAMES = [
 export async function renderPersonalWrappedCanvas(
   data: PersonalWrappedData,
   theme: WrappedTheme = DEFAULT_WRAPPED_THEME,
+  lang: Lang = DEFAULT_LANG,
 ): Promise<Buffer> {
+  const messages = wrappedMessages[lang];
+  const locale = intlLocale(lang);
+  const formatNumber = (value: number) => lang === 'pl' ? formatNumberDotSep(value) : value.toLocaleString(locale);
   registerProjectFonts();
 
   const { bg, tile: STAT_BG, tileBorder: TILE_BORDER, accent: ACCENT, border: CARD_BORDER, glowA, glowB } = THEME_PALETTES[theme];
@@ -731,14 +726,14 @@ export async function renderPersonalWrappedCanvas(
 
   ctx.fillStyle = ACCENT;
   ctx.font = '900 40px Inter';
-  await fillTextWithEmoji(ctx, 'TWÓJ WRAPPED', PW / 2, 244, { fontSize: 40, letterSpacing: 0.8, align: 'center' });
+  await fillTextWithEmoji(ctx, messages.personalTitle, PW / 2, 244, { fontSize: 40, letterSpacing: 0.8, align: 'center' });
 
   const daysSince = Math.max(0, Math.floor((Date.now() - data.joinedAt.getTime()) / 86_400_000));
   ctx.fillStyle = MUTED;
   ctx.font = '400 16px Inter';
   await fillTextWithEmoji(
     ctx,
-    `${data.serverName} · na serwerze od ${formatNumberDotSep(daysSince)} ${daysSince === 1 ? 'dnia' : 'dni'}`,
+    messages.daysOnServer(data.serverName, formatNumber(daysSince), wrappedUnit(lang, 'days', daysSince)),
     PW / 2,
     274,
     { fontSize: 16, align: 'center', maxWidth: CONTENT_W },
@@ -748,15 +743,15 @@ export async function renderPersonalWrappedCanvas(
   const voiceH = Math.floor(data.totalVoiceMinutes / 60);
   const voiceM = Math.round(data.totalVoiceMinutes % 60);
   const levelSub = data.levelsGained > 0
-    ? `+${data.levelsGained} w tym roku · ${formatNumberDotSep(data.xp)} XP`
-    : `#${data.levelRank} · ${formatNumberDotSep(data.xp)} XP`;
+    ? messages.levelsGained(data.levelsGained, formatNumber(data.xp))
+    : `#${data.levelRank} · ${formatNumber(data.xp)} XP`;
   const stats = [
-    { icon: '💬', value: formatNumberDotSep(data.totalMessages), label: 'Wiadomości', sub: `#${data.messageRank} na serwerze` },
-    { icon: '🎙', value: `${voiceH}h ${voiceM}m`, label: 'Czas głosowy', sub: `#${data.voiceRank} na serwerze` },
-    { icon: '⭐', value: `${data.level}`, label: 'Poziom', sub: levelSub },
-    { icon: '🔤', value: `${data.wordleWins}W / ${data.wordleLosses}L`, label: 'Wordle', sub: `Najlepszy streak: ${data.wordleBestStreak}` },
-    { icon: '🎉', value: `${data.giveawaysEntered}`, label: 'Udział w giveawayach', sub: `Wygrane: ${data.giveawaysWon}` },
-    { icon: '📨', value: `${data.invites}`, label: 'Zaproszeni użytkownicy', sub: 'w tym roku' },
+    { icon: '💬', value: formatNumber(data.totalMessages), label: messages.messages, sub: messages.serverRank(data.messageRank) },
+    { icon: '🎙', value: `${voiceH}h ${voiceM}m`, label: messages.voiceTime, sub: messages.serverRank(data.voiceRank) },
+    { icon: '⭐', value: `${data.level}`, label: messages.level, sub: levelSub },
+    { icon: '🔤', value: `${data.wordleWins}W / ${data.wordleLosses}L`, label: 'Wordle', sub: messages.wordleStreak(data.wordleBestStreak) },
+    { icon: '🎉', value: `${data.giveawaysEntered}`, label: messages.giveawayEntries, sub: messages.giveawayWins(data.giveawaysWon) },
+    { icon: '📨', value: `${data.invites}`, label: messages.usersInvited, sub: messages.thisYear },
   ];
 
   for (let i = 0; i < stats.length; i++) {
@@ -802,15 +797,17 @@ export async function renderPersonalWrappedCanvas(
 
     ctx.fillStyle = ACCENT;
     ctx.font = '700 18px Inter';
-    await fillTextWithEmoji(ctx, '🔥 Najaktywniejszy miesiąc', PAD_X + 20, boxY + 31, { fontSize: 18 });
+    await fillTextWithEmoji(ctx, messages.mostActiveMonth, PAD_X + 20, boxY + 31, { fontSize: 18 });
 
     const [yr, mo] = topMonth.month.split('-');
-    const monthName = `${MONTH_NAMES[parseInt(mo, 10) - 1] ?? mo} ${yr}`;
+    const month = new Date(Date.UTC(2000, Number(mo) - 1, 1));
+    const monthLabel = month.toLocaleDateString(locale, { month: 'long', timeZone: 'UTC' });
+    const monthName = monthLabel[0].toLocaleUpperCase(locale) + monthLabel.slice(1) + ' ' + yr;
     ctx.fillStyle = WHITE;
     ctx.font = '500 16px Inter';
     ctx.textAlign = 'left';
     ctx.fillText(
-      `${monthName} - ${formatNumberDotSep(topMonth.messages)} ${plural(topMonth.messages, ['wiadomość', 'wiadomości', 'wiadomości'])}`,
+      `${monthName} - ${formatNumber(topMonth.messages)} ${wrappedUnit(lang, 'messages', topMonth.messages)}`,
       PAD_X + 20,
       boxY + 57,
     );
@@ -820,7 +817,7 @@ export async function renderPersonalWrappedCanvas(
   ctx.fillStyle = MUTED;
   ctx.font = '400 14px Inter';
   ctx.textAlign = 'center';
-  ctx.fillText(`Wygenerowano ${new Date().toLocaleDateString('pl-PL')}`, PW / 2, footerBaseline);
+  ctx.fillText(messages.generated(new Date().toLocaleDateString(locale)), PW / 2, footerBaseline);
 
   ctx.strokeStyle = CARD_BORDER;
   ctx.lineWidth = 2;

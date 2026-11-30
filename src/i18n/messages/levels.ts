@@ -1,0 +1,38 @@
+import { defineMessages } from '..';
+
+export const levelMessages = defineMessages({
+  pl: {
+    totalXp: (xp: string) => `Razem: ${xp} XP`,
+    leaderboardHeading: 'TOPKA',
+    leaderboardLabel: 'LEVELI',
+    noUsers: 'Brak użytkowników z poziomami na tym serwerze',
+    invalidPage: (page: number, totalPages: number) => `Strona ${page} nie istnieje! Dostępne strony: 1-${totalPages}`,
+    unknownUser: 'Nieznany użytkownik',
+    pageRange: (page: number, first: number, last: number) => `📊 Ranking - Strona ${page} (miejsca ${first}-${last})`,
+    reward: '🎉 {user} zdobył nową rolę {roleId} za poziom **{level}**!',
+    invalidValue: 'Nieprawidłowa wartość. Użyj liczby lub liczby z suffixem L (np. 1000 lub 5L)',
+    invalidXp: 'Wartość XP musi być liczbą >= 0',
+    invalidLevel: 'Poziom musi być liczbą >= 1',
+    levelSet: (level: number, userId: string) => `🔧 Ustawiono poziom **${level}** użytkownikowi <@${userId}>`,
+    xpSet: (xp: number, userId: string) => `🔧 Ustawiono **${xp}** punktów XP użytkownikowi <@${userId}>`,
+    xpChanged: (sign: string, amount: number, userId: string) => `✅ ${sign}${amount} XP dla <@${userId}>`,
+    xpError: 'Wystąpił błąd podczas wykonywania komendy.',
+  },
+  en: {
+    totalXp: (xp: string) => `Total: ${xp} XP`,
+    leaderboardHeading: 'LEVEL',
+    leaderboardLabel: 'RANKING',
+    noUsers: 'No users have levels on this server yet',
+    invalidPage: (page: number, totalPages: number) => `Page ${page} does not exist. Available pages: 1-${totalPages}`,
+    unknownUser: 'Unknown user',
+    pageRange: (page: number, first: number, last: number) => `📊 Ranking - Page ${page} (places ${first}-${last})`,
+    reward: '🎉 {user} earned the {roleId} role for reaching level **{level}**!',
+    invalidValue: 'Enter a number or a number with the L suffix (for example, 1000 or 5L).',
+    invalidXp: 'XP must be a number greater than or equal to 0.',
+    invalidLevel: 'The level must be a number greater than or equal to 1.',
+    levelSet: (level: number, userId: string) => `🔧 Set <@${userId}>'s level to **${level}**`,
+    xpSet: (xp: number, userId: string) => `🔧 Set <@${userId}>'s XP to **${xp}**`,
+    xpChanged: (sign: string, amount: number, userId: string) => `✅ ${sign}${amount} XP for <@${userId}>`,
+    xpError: 'Could not update the user\'s XP or level.',
+  },
+});

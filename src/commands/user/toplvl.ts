@@ -4,6 +4,8 @@ import { CanvasLeaderboardCard } from '../../utils/canvasLeaderboardCard';
 import { createErrorEmbed } from '../../utils/embedHelpers';
 import flushXp from '../../events/clientReady/xpFlush';
 import logger from '../../utils/logger';
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { levelMessages } from '../../i18n/messages/levels';
 
 export const data = new SlashCommandBuilder()
   .setName('toplvl')
@@ -26,15 +28,17 @@ export async function run({ interaction }: { interaction: ChatInputCommandIntera
   const guild = interaction.guild!;
   const page = interaction.options.getInteger('page') ?? 1;
   const perPage = 10;
+  const lang = await getGuildLanguage(guildId);
+  const messages = levelMessages[lang];
 
   await flushXp();
 
-  const result = await getLeaderboard(guildId, page, perPage);
+  const result = await getLeaderboard(guildId, page, perPage, lang);
 
   if (!result.ok) {
     if (result.code === 'NO_USERS') {
       await interaction.reply({
-        embeds: [createErrorEmbed('Brak użytkowników z poziomami na tym serwerze!')],
+        embeds: [createErrorEmbed(`${messages.noUsers}!`)],
         flags: MessageFlags.Ephemeral,
       });
     } else {
@@ -65,7 +69,7 @@ export async function run({ interaction }: { interaction: ChatInputCommandIntera
       } catch (error) {
         logger.error(`[TOPLVL] Error fetching user ${userData.userId}: ${error}`);
         return {
-          username: 'Nieznany użytkownik',
+          username: messages.unknownUser,
           level: userData.level,
           totalXP: userData.totalXp,
           rank: skip + index + 1,
@@ -80,12 +84,13 @@ export async function run({ interaction }: { interaction: ChatInputCommandIntera
     guildName: guild.name,
     page: page,
     botId: interaction.client.user.id,
+    lang,
   });
 
   const cardBuffer = await leaderboardCard.build();
   const file = new AttachmentBuilder(cardBuffer, { name: 'leaderboard.png' });
   
-  const content = page > 1 ? `📊 Ranking - Strona ${page} (miejsca ${skip + 1}-${skip + leaderboardEntries.length})` : undefined;
+  const content = page > 1 ? messages.pageRange(page, skip + 1, skip + leaderboardEntries.length) : undefined;
   
   await interaction.editReply({ files: [file], content });
 }

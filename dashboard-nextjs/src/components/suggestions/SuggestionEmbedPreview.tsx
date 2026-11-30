@@ -12,6 +12,7 @@ export interface SuggestionPreviewSettings {
   votingFormat: SuggestionVotingFormat;
   anonymous: boolean;
   embedColor: string;
+  botLanguage?: 'pl' | 'en';
 }
 
 /** Przykładowe głosy używane wyłącznie do celów podglądu. */
@@ -19,7 +20,7 @@ const SAMPLE_UPVOTES = 12;
 const SAMPLE_DOWNVOTES = 2;
 
 /** Live, illustrative preview of the suggestion embed posted to Discord. */
-export function SuggestionEmbedPreview({ votingFormat, anonymous, embedColor }: SuggestionPreviewSettings) {
+export function SuggestionEmbedPreview({ votingFormat, anonymous, embedColor, botLanguage = 'pl' }: SuggestionPreviewSettings) {
   const [timestamp, setTimestamp] = useState<string | null>(null);
   const { lang } = useLang();
   const m = useMessages(commonMessages).module;
@@ -30,8 +31,11 @@ export function SuggestionEmbedPreview({ votingFormat, anonymous, embedColor }: 
   }, [lang, m]);
 
   const total = SAMPLE_UPVOTES + SAMPLE_DOWNVOTES;
-  const upPercent = total ? Math.round((SAMPLE_UPVOTES / total) * 100) : 0;
-  const downPercent = 100 - upPercent;
+  const upPercent = (SAMPLE_UPVOTES / total) * 100;
+  const downPercent = (SAMPLE_DOWNVOTES / total) * 100;
+  const en = botLanguage === 'en';
+  const upVotes = en ? `${SAMPLE_UPVOTES} yes votes` : `${SAMPLE_UPVOTES} głosów na tak`;
+  const downVotes = en ? `${SAMPLE_DOWNVOTES} no votes` : `${SAMPLE_DOWNVOTES} głosów na nie`;
 
   return (
     <div className="rounded-md bg-[#313338] p-4">
@@ -52,7 +56,7 @@ export function SuggestionEmbedPreview({ votingFormat, anonymous, embedColor }: 
           >
             {anonymous ? (
               <p className="text-[11px] font-medium uppercase tracking-wide text-[#949ba4]">
-                🕵️ Zgłoszenie anonimowe
+                {en ? '🕵️ Anonymous submission' : '🕵️ Zgłoszenie anonimowe'}
               </p>
             ) : (
               <div className="flex items-center gap-1.5">
@@ -62,29 +66,29 @@ export function SuggestionEmbedPreview({ votingFormat, anonymous, embedColor }: 
             )}
 
             <div className="space-y-1">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#949ba4]">Sugestia</p>
-              <p className="text-sm text-white/90">Dodać kanał głosowy do gier planszowych</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#949ba4]">{en ? 'Suggestion' : 'Sugestia'}</p>
+              <p className="text-sm text-white/90">{en ? 'Add a voice channel for board games' : 'Dodać kanał głosowy do gier planszowych'}</p>
             </div>
 
             <div className="space-y-1.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#949ba4]">Głosy</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#949ba4]">{en ? 'Votes' : 'Głosy'}</p>
 
               {votingFormat === "counts" && (
                 <p className="text-xs text-[#c4cad8]">
-                  👍 {SAMPLE_UPVOTES} głosów na tak • 👎 {SAMPLE_DOWNVOTES} głosów na nie
+                  👍 {upVotes} • 👎 {downVotes}
                 </p>
               )}
 
               {votingFormat === "percent" && (
                 <p className="text-xs text-[#c4cad8]">
-                  👍 {upPercent}% na tak • 👎 {downPercent}% na nie
+                  👍 {upPercent.toFixed(1)}% {en ? 'yes' : 'na tak'} • 👎 {downPercent.toFixed(1)}% {en ? 'no' : 'na nie'}
                 </p>
               )}
 
               {votingFormat === "bar" && (
                 <div className="space-y-1">
                   <p className="text-xs text-[#c4cad8]">
-                    👍 {SAMPLE_UPVOTES} głosów na tak ({upPercent}%) • 👎 {SAMPLE_DOWNVOTES} głosów na nie ({downPercent}%)
+                    👍 {upVotes} ({upPercent.toFixed(1)}%) • 👎 {downVotes} ({downPercent.toFixed(1)}%)
                   </p>
                   <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-[#43454b]">
                     <div className="h-full rounded-full bg-[#3ba55d]" style={{ width: `${upPercent}%` }} />
@@ -97,11 +101,11 @@ export function SuggestionEmbedPreview({ votingFormat, anonymous, embedColor }: 
           <div className="flex gap-2">
             <div className="flex items-center gap-1.5 rounded-md border border-[#1f2024] bg-[#2b2d31] px-3 py-1.5 text-xs text-[#c4cad8]">
               <ThumbsUp className="h-3.5 w-3.5" />
-              Za
+              {en ? 'Yes' : 'Za'}
             </div>
             <div className="flex items-center gap-1.5 rounded-md border border-[#1f2024] bg-[#2b2d31] px-3 py-1.5 text-xs text-[#c4cad8]">
               <ThumbsDown className="h-3.5 w-3.5" />
-              Przeciw
+              {en ? 'No' : 'Przeciw'}
             </div>
           </div>
         </div>

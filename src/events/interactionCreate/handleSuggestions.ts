@@ -1,3 +1,5 @@
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { suggestionMessages } from '../../i18n/messages/suggestions';
 import { ButtonInteraction, TextChannel, MessageFlags } from 'discord.js';
 import { vote, getSuggestion, getSuggestionConfig } from '../../services/suggestionService';
 import { formatResults } from '../../utils/embedHelpers';
@@ -12,23 +14,25 @@ export default async function run(interaction: ButtonInteraction): Promise<void>
     if (action !== 'upvote' && action !== 'downvote') return;
 
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const lang = await getGuildLanguage(interaction.guildId);
+    const messages = suggestionMessages[lang];
 
     // Fetch the suggestion via service to get the messageId for embed update
     const suggestionResult = await getSuggestion(suggestionId);
     if (!suggestionResult.ok) {
-      await interaction.editReply('Sugestia nie została znaleziona.');
+      await interaction.editReply(messages.notFound);
       return;
     }
     const targetSuggestion = suggestionResult.data;
 
     if (!interaction.channel || !('messages' in interaction.channel)) {
-      await interaction.editReply('Nie można pobrać wiadomości z tego kanału.');
+      await interaction.editReply(messages.channelUnavailable);
       return;
     }
     const textChannel = interaction.channel as TextChannel;
     const targetMessage = await textChannel.messages.fetch(targetSuggestion.messageId);
     if (!targetMessage || targetMessage.embeds.length === 0) {
-      await interaction.editReply('Wiadomość docelowa nie zawiera żadnych osadzonych treści.');
+      await interaction.editReply(messages.noEmbed);
       return;
     }
 
@@ -40,11 +44,13 @@ export default async function run(interaction: ButtonInteraction): Promise<void>
     });
 
     if (!result.ok) {
-      await interaction.editReply(result.message);
+      const errorMessage = lang === 'pl' ? result.message :
+        result.code === 'ALREADY_VOTED' ? messages.alreadyVoted : messages.notFound;
+      await interaction.editReply(errorMessage);
       return;
     }
 
-    await interaction.editReply(action === 'upvote' ? 'Oddano głos na tak!' : 'Oddano głos na nie!');
+    await interaction.editReply(action === 'upvote' ? messages.votedYes : messages.votedNo);
 
     let votingFormat: 'counts' | 'percent' | 'bar' = 'bar';
     if (interaction.guildId) {
@@ -55,11 +61,14 @@ export default async function run(interaction: ButtonInteraction): Promise<void>
     }
 
     const targetMessageEmbed = targetMessage.embeds[0];
+    targetMessageEmbed.fields[0].name = messages.suggestion;
+    targetMessageEmbed.fields[1].name = messages.votes;
     targetMessageEmbed.fields[1].value = formatResults(
       interaction.client.user!.id,
       result.data.upvotes,
       result.data.downvotes,
-      votingFormat
+      votingFormat,
+      lang
     );
 
     await targetMessage.edit({ embeds: [targetMessageEmbed] });

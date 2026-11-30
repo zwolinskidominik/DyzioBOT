@@ -1,3 +1,5 @@
+import { DEFAULT_LANG, type Lang } from '../i18n';
+import { levelMessages } from '../i18n/messages/levels';
 import { Client, GuildMember } from 'discord.js';
 import { LevelModel } from '../models/Level';
 import { LevelConfigModel } from '../models/LevelConfig';
@@ -113,7 +115,9 @@ export async function getLeaderboard(
   guildId: string,
   page: number = 1,
   perPage: number = 10,
+  lang: Lang = DEFAULT_LANG,
 ): Promise<ServiceResult<LeaderboardData>> {
+  const messages = levelMessages[lang];
   const allUsers = await LevelModel.find({ guildId }).lean();
 
   const sorted = allUsers
@@ -129,10 +133,10 @@ export async function getLeaderboard(
   const totalPages = Math.ceil(totalUsers / perPage) || 1;
 
   if (totalUsers === 0) {
-    return fail('NO_USERS', 'Brak użytkowników z poziomami na tym serwerze');
+    return fail('NO_USERS', messages.noUsers);
   }
   if (page < 1 || page > totalPages) {
-    return fail('INVALID_PAGE', `Strona ${page} nie istnieje! Dostępne strony: 1-${totalPages}`);
+    return fail('INVALID_PAGE', messages.invalidPage(page, totalPages));
   }
 
   const skip = (page - 1) * perPage;
@@ -147,9 +151,10 @@ export async function setXp(
   guildId: string,
   userId: string,
   totalXp: number,
+  lang: Lang = DEFAULT_LANG,
 ): Promise<ServiceResult<SetXpData>> {
   if (!Number.isFinite(totalXp) || totalXp < 0) {
-    return fail('INVALID_VALUE', 'Wartość XP musi być liczbą >= 0');
+    return fail('INVALID_VALUE', levelMessages[lang].invalidXp);
   }
 
   const { level, xpIntoLevel } = computeLevelProgress(totalXp);
@@ -170,9 +175,10 @@ export async function setLevel(
   guildId: string,
   userId: string,
   level: number,
+  lang: Lang = DEFAULT_LANG,
 ): Promise<ServiceResult<SetXpData>> {
   if (!Number.isFinite(level) || level < 1) {
-    return fail('INVALID_VALUE', 'Poziom musi być liczbą >= 1');
+    return fail('INVALID_VALUE', levelMessages[lang].invalidLevel);
   }
 
   await LevelModel.findOneAndUpdate(

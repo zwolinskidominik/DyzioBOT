@@ -1,3 +1,5 @@
+import { monthlyStatsMessages } from '../i18n/messages/monthlyStats';
+import { DEFAULT_LANG, intlLocale, type Lang } from '../i18n';
 import { createCanvas, loadImage, Canvas, Image } from '@napi-rs/canvas';
 import { Ctx2D, registerProjectFonts, loadImageWithTimeout, roundRect } from './canvasHelpers';
 import { fillTextWithEmojiTracked, isEmojiGrapheme, splitGraphemes } from './canvasEmojiText';
@@ -32,6 +34,7 @@ export interface MonthlyTopkaCardV3Options {
   guildIconURL?: string | null;
   /** Nazwa miesiąca w formie zdaniowej, np. "Sierpień". */
   monthName: string;
+  lang?: Lang;
   year: string;
   totalMessages: number;
   totalVoiceMinutes: number;
@@ -47,10 +50,6 @@ export interface MonthlyTopkaCardV3Options {
 function formatHM(minutes: number): string {
   const total = Math.max(0, Math.floor(minutes));
   return `${Math.floor(total / 60)}h ${total % 60}m`;
-}
-
-function pl(num: number): string {
-  return Math.round(num).toLocaleString('pl-PL');
 }
 
 /* ── Medale Twemoji (złoto/srebro/brąz) - pobrane raz przy starcie procesu i ──
@@ -212,6 +211,10 @@ export class MonthlyTopkaCardV3 {
     return this.canvas.toBuffer('image/png');
   }
 
+  private formatNumber(num: number): string {
+    return Math.round(num).toLocaleString(intlLocale(this.options.lang ?? DEFAULT_LANG));
+  }
+
   private async drawBackground() {
     const cornerRadius = 20;
     this.ctx.fillStyle = this.colors.background;
@@ -229,6 +232,7 @@ export class MonthlyTopkaCardV3 {
   }
 
   private async drawHeader(y: number): Promise<number> {
+    const messages = monthlyStatsMessages[this.options.lang ?? DEFAULT_LANG];
     const { guildName, guildIconURL, monthName, year, totalMessages, totalVoiceMinutes, activeUsers } =
       this.options;
     const x = this.padX;
@@ -261,9 +265,9 @@ export class MonthlyTopkaCardV3 {
     // Trzy statystyki, prawo-wyrównane do krawędzi treści - liczone od prawej,
     // tak by żadna z nich (razem z podpisem) nie mogła wyjść poza krawędź.
     const stats: [string, string][] = [
-      [pl(totalMessages), 'wiadomości'],
-      [`${pl(Math.floor(totalVoiceMinutes / 60))} h`, 'voice chat'],
-      [pl(activeUsers), 'aktywne osoby'],
+      [this.formatNumber(totalMessages), messages.messages],
+      [`${this.formatNumber(Math.floor(totalVoiceMinutes / 60))} h`, 'voice chat'],
+      [this.formatNumber(activeUsers), messages.activeMembers],
     ];
     const statGap = 26;
     const contentRight = this.width - this.padX;
@@ -457,6 +461,7 @@ export class MonthlyTopkaCardV3 {
     height: number,
     isMvp: boolean,
   ) {
+    const messages = monthlyStatsMessages[this.options.lang ?? DEFAULT_LANG];
     const cx = x + width / 2;
     const pad = isMvp ? 24 : 20;
 
@@ -489,11 +494,11 @@ export class MonthlyTopkaCardV3 {
     if (isMvp) {
       this.ctx.fillStyle = this.colors.gold;
       this.ctx.font = `bold 11px ${FONT}`;
-      this.ctx.fillText('MVP MIESIĄCA', cx, cursorY);
+      this.ctx.fillText(messages.mvp, cx, cursorY);
       cursorY += 11 + 3;
       this.ctx.fillStyle = this.colors.goldFaint;
       this.ctx.font = `11px ${FONT}`;
-      this.ctx.fillText('Najwyższy wynik aktywności', cx, cursorY);
+      this.ctx.fillText(messages.highestActivity, cx, cursorY);
       cursorY += 11 + 3;
     }
 
@@ -516,10 +521,10 @@ export class MonthlyTopkaCardV3 {
     const gap2 = 4;
 
     this.ctx.font = `bold ${scoreFont}px ${FONT}`;
-    const scoreText = pl(tier.entry.score);
+    const scoreText = this.formatNumber(tier.entry.score);
     const scoreWidth = this.ctx.measureText(scoreText).width;
     this.ctx.font = `bold ${pktFont}px ${FONT}`;
-    const pktWidth = this.ctx.measureText('pkt').width;
+    const pktWidth = this.ctx.measureText(messages.points).width;
 
     const rowWidth = medalDiameter + gap1 + scoreWidth + gap2 + pktWidth;
     const rowHeight = Math.max(medalDiameter, scoreFont);
@@ -538,7 +543,7 @@ export class MonthlyTopkaCardV3 {
 
     this.ctx.fillStyle = isMvp ? this.colors.goldDim : this.colors.silverMuted;
     this.ctx.font = `bold ${pktFont}px ${FONT}`;
-    this.ctx.fillText('pkt', rowX, rowCenterY);
+    this.ctx.fillText(messages.points, rowX, rowCenterY);
 
     this.ctx.textBaseline = 'top';
     this.ctx.textAlign = 'center';
@@ -550,13 +555,13 @@ export class MonthlyTopkaCardV3 {
     this.ctx.fillText(this.truncate(tier.entry.username, width - 20), cx, cursorY);
     cursorY += nickFont + 8;
 
-    const lines = [`${pl(tier.entry.messageCount)} wiadomości`, `${formatHM(tier.entry.voiceMinutes)} na VC`];
+    const lines = [messages.messageCount(this.formatNumber(tier.entry.messageCount)), messages.voiceDuration(formatHM(tier.entry.voiceMinutes))];
     if (isMvp) {
       const share =
         this.options.totalVoiceMinutes > 0
           ? Math.round((tier.entry.voiceMinutes / this.options.totalVoiceMinutes) * 100)
           : 0;
-      lines.push(`${share}% ruchu serwera`);
+      lines.push(messages.serverShare(String(share)));
     }
 
     const lineFont = 12;
@@ -573,6 +578,7 @@ export class MonthlyTopkaCardV3 {
   }
 
   private async drawTable(topY: number): Promise<number> {
+    const messages = monthlyStatsMessages[this.options.lang ?? DEFAULT_LANG];
     const x = this.padX;
     const width = this.width - this.padX * 2;
     const pad = this.tableInnerPad;
@@ -592,11 +598,11 @@ export class MonthlyTopkaCardV3 {
     this.ctx.textBaseline = 'top';
     this.ctx.textAlign = 'left';
     this.ctx.fillText('#', rankX, topY);
-    this.ctx.fillText('OSOBA', nameX, topY);
+    this.ctx.fillText(messages.personColumn, nameX, topY);
     this.ctx.textAlign = 'right';
-    this.ctx.fillText('WIADOMOŚCI', msgRight, topY);
+    this.ctx.fillText(messages.messagesColumn, msgRight, topY);
     this.ctx.fillText('VOICE CHAT', voiceRight, topY);
-    this.ctx.fillText('WYNIK', scoreRight, topY);
+    this.ctx.fillText(messages.scoreColumn, scoreRight, topY);
     this.ctx.textBaseline = 'alphabetic';
 
     const lineY = topY + 10 + 8;
@@ -646,18 +652,18 @@ export class MonthlyTopkaCardV3 {
       this.ctx.fillStyle = this.colors.tableValue;
       this.ctx.font = `600 13px ${FONT}`;
       this.ctx.textAlign = 'right';
-      this.ctx.fillText(pl(entry.messageCount), msgRight, midY);
+      this.ctx.fillText(this.formatNumber(entry.messageCount), msgRight, midY);
       this.ctx.fillText(formatHM(entry.voiceMinutes), voiceRight, midY);
 
       // "Wynik" + "pkt" - oba prawo-wyrównane razem do tej samej krawędzi kolumny.
       this.ctx.font = `11px ${FONT}`;
       this.ctx.fillStyle = this.colors.textDim;
-      const pktWidth = this.ctx.measureText('pkt').width;
-      this.ctx.fillText('pkt', scoreRight, midY);
+      const pktWidth = this.ctx.measureText(messages.points).width;
+      this.ctx.fillText(messages.points, scoreRight, midY);
 
       this.ctx.font = `bold 15px ${FONT}`;
       this.ctx.fillStyle = this.colors.textPrimary;
-      const scoreText = pl(entry.score);
+      const scoreText = this.formatNumber(entry.score);
       this.ctx.fillText(scoreText, scoreRight - pktWidth - 4, midY);
 
       rowY += ROW_H + this.tableRowGap;
@@ -669,6 +675,7 @@ export class MonthlyTopkaCardV3 {
   }
 
   private drawFooter(y: number) {
+    const messages = monthlyStatsMessages[this.options.lang ?? DEFAULT_LANG];
     const x = this.padX;
     const width = this.width - this.padX * 2;
 
@@ -681,21 +688,21 @@ export class MonthlyTopkaCardV3 {
 
     const msgRate = this.options.msgRate ?? 1;
     const voiceRate = this.options.voiceRate ?? 2;
-    const msgRateLabel = msgRate === 1 ? '1 wiadomość' : `${msgRate} wiadomości`;
+    const msgRateLabel = msgRate === 1 ? messages.oneMessage : messages.messagesPerPoint(msgRate);
 
     const textY = y + 22;
     this.ctx.fillStyle = this.colors.textDim;
     this.ctx.font = `11px ${FONT}`;
     this.ctx.textAlign = 'left';
     this.ctx.fillText(
-      `Wynik = aktywność na czacie (1 pkt / ${msgRateLabel}) + aktywność głosowa (1 pkt / ${voiceRate} min)`,
+      messages.scoreFormula(msgRateLabel, voiceRate),
       x,
       textY,
     );
 
     this.ctx.textAlign = 'right';
     this.ctx.fillText(
-      `Raport miesięczny · ${this.options.monthName.toLowerCase()} ${this.options.year}`,
+      messages.monthlyReport(this.options.monthName.toLowerCase(), this.options.year),
       x + width,
       textY,
     );

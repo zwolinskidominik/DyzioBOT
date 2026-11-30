@@ -1,3 +1,5 @@
+import { DEFAULT_LANG, type Lang } from '../i18n';
+import { greetingMessages } from '../i18n/messages/greetings';
 import { AttachmentBuilder, EmbedBuilder, GuildMember, MessageCreateOptions } from 'discord.js';
 import fs from 'fs';
 import path from 'path';
@@ -40,6 +42,7 @@ interface BuildGreetingMessageOptions {
   defaultMessage: string;
   defaultTitle: string;
   defaultColor: string;
+  lang?: Lang;
   mentionUser?: boolean;
   directMessage?: boolean;
 }
@@ -176,10 +179,11 @@ function getModuleConfig(config: IGreetingsConfiguration, moduleKey: GreetingMod
   };
 }
 
-function replaceGreetingVariables(message: string, member: GuildMember, config: IGreetingsConfiguration, directMessage: boolean): string {
-  const rulesChannel = config.rulesChannelId ? `<#${config.rulesChannelId}>` : 'kanał regulaminu';
-  const rolesChannel = config.rolesChannelId ? `<#${config.rolesChannelId}>` : 'kanał ról';
-  const chatChannel = config.chatChannelId ? `<#${config.chatChannelId}>` : 'kanał czatu';
+function replaceGreetingVariables(message: string, member: GuildMember, config: IGreetingsConfiguration, directMessage: boolean, lang: Lang): string {
+  const messages = greetingMessages[lang];
+  const rulesChannel = config.rulesChannelId ? `<#${config.rulesChannelId}>` : messages.rulesChannel;
+  const rolesChannel = config.rolesChannelId ? `<#${config.rolesChannelId}>` : messages.rolesChannel;
+  const chatChannel = config.chatChannelId ? `<#${config.chatChannelId}>` : messages.chatChannel;
   const replacements: Record<string, string> = {
     '{user}': directMessage ? member.user.username : `<@${member.user.id}>`,
     '{server}': member.guild.name,
@@ -222,13 +226,18 @@ function createAllowedMentions(member: GuildMember): MessageCreateOptions['allow
 
 export async function buildGreetingMessage(options: BuildGreetingMessageOptions): Promise<BuiltGreetingMessage> {
   const { member, config, moduleKey, defaultMessage, defaultTitle, defaultColor, mentionUser = false, directMessage = false } = options;
+  const lang = options.lang ?? DEFAULT_LANG;
   const moduleConfig = getModuleConfig(config, moduleKey);
   const messageTemplate = moduleConfig.message?.trim() || defaultMessage;
   // ?? (nie ||) - pusty string to świadomy wybór "bez tytułu" (pole wyczyszczone w dashboardzie),
   // fallback na defaultTitle następuje tylko gdy pole w ogóle nie istnieje (undefined).
-  const titleTemplate = moduleConfig.titleText?.trim() ?? defaultTitle;
-  const message = replaceGreetingVariables(messageTemplate, member, config, directMessage);
-  const title = replaceGreetingVariables(titleTemplate, member, config, directMessage);
+  const configuredTitle = moduleConfig.titleText?.trim();
+  const defaultPolishTitle = moduleKey === 'goodbye' ? greetingMessages.pl.goodbyeTitle : greetingMessages.pl.welcomeTitle;
+  const titleTemplate = lang === 'en' && configuredTitle === defaultPolishTitle
+    ? defaultTitle
+    : configuredTitle ?? defaultTitle;
+  const message = replaceGreetingVariables(messageTemplate, member, config, directMessage, lang);
+  const title = replaceGreetingVariables(titleTemplate, member, config, directMessage, lang);
   const mode = moduleConfig.messageMode || 'embed';
 
   if (mode === 'text') {
@@ -262,10 +271,10 @@ export async function buildGreetingMessage(options: BuildGreetingMessageOptions)
   });
 
   const headerText = moduleConfig.headerText?.trim()
-    ? replaceGreetingVariables(moduleConfig.headerText.trim(), member, config, directMessage)
+    ? replaceGreetingVariables(moduleConfig.headerText.trim(), member, config, directMessage, lang)
     : undefined;
   const footerText = moduleConfig.footerText?.trim()
-    ? replaceGreetingVariables(moduleConfig.footerText.trim(), member, config, directMessage)
+    ? replaceGreetingVariables(moduleConfig.footerText.trim(), member, config, directMessage, lang)
     : undefined;
   const thumbnailUrl = thumbnailMode === 'none'
     ? undefined

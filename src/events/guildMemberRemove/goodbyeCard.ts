@@ -1,3 +1,5 @@
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { greetingMessages } from '../../i18n/messages/greetings';
 import { GuildMember } from 'discord.js';
 import { GreetingsConfigurationModel } from '../../models/GreetingsConfiguration';
 import {
@@ -5,8 +7,6 @@ import {
   buildGreetingMessage,
 } from '../../utils/greetingMessageBuilder';
 import logger from '../../utils/logger';
-
-const DEFAULT_GOODBYE_MESSAGE = 'Dziękujemy za wspólnie spędzony czas. Do zobaczenia!';
 
 export default async function run(member: GuildMember): Promise<void> {
   try {
@@ -30,12 +30,15 @@ export default async function run(member: GuildMember): Promise<void> {
       return;
     }
 
+    const lang = await getGuildLanguage(guild.id);
+    const messages = greetingMessages[lang];
     const goodbyeMessage = await buildGreetingMessage({
       member,
       config,
       moduleKey: 'goodbye',
-      defaultMessage: DEFAULT_GOODBYE_MESSAGE,
-      defaultTitle: 'Do zobaczenia, {username}',
+      defaultMessage: messages.goodbyeMessage,
+      lang,
+      defaultTitle: messages.goodbyeTitle,
       defaultColor: GREETING_DEFAULT_COLORS.goodbye,
     });
 

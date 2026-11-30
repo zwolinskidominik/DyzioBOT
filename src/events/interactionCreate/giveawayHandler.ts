@@ -1,3 +1,5 @@
+import { giveawayMessages, giveawayError } from '../../i18n/messages/giveaway';
+import { getGuildLanguage } from '../../i18n/guildLanguage';
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -40,12 +42,14 @@ export default async function run(interaction: ButtonInteraction, client: Client
     const giveawayId = parts.slice(2).join('_');
 
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const lang = await getGuildLanguage(interaction.guild?.id);
+    const messages = giveawayMessages[lang];
 
     // For 'count' action, allow viewing participants on ended giveaways too
     if (action === 'count') {
       const anyGiveawayResult = await getGiveaway(giveawayId, interaction.guild!.id);
       if (!anyGiveawayResult.ok) {
-        await interaction.editReply({ content: 'Ten giveaway nie został znaleziony.' });
+        await interaction.editReply({ content: messages.notFound });
         return;
       }
       await handleShowParticipants(interaction, anyGiveawayResult.data);
@@ -68,7 +72,7 @@ export default async function run(interaction: ButtonInteraction, client: Client
 
             const participantsButton = new ButtonBuilder()
               .setCustomId(`giveaway_count_${giveawayId}`)
-              .setLabel(`Uczestnicy (${new Set(endedResult.data.participants).size})`)
+              .setLabel(messages.participants(new Set(endedResult.data.participants).size))
               .setEmoji(listEmoji)
               .setStyle(ButtonStyle.Secondary);
 
@@ -82,8 +86,8 @@ export default async function run(interaction: ButtonInteraction, client: Client
 
       await interaction.editReply({
         content: giveawayResult.code === 'NOT_ACTIVE'
-          ? 'Ten giveaway został już zakończony.'
-          : 'Ten giveaway nie został znaleziony lub został już zakończony.',
+          ? messages.notActive
+          : messages.notFoundOrEnded,
       });
       return;
     }
@@ -112,7 +116,7 @@ export default async function run(interaction: ButtonInteraction, client: Client
 
       default:
         await interaction.editReply({
-          content: 'Nieznana akcja przycisku.',
+          content: messages.unknownButton,
         });
         return;
     }
@@ -125,7 +129,7 @@ export default async function run(interaction: ButtonInteraction, client: Client
 
     try {
       await interaction.editReply({
-        content: 'Wystąpił błąd podczas obsługi giveaway. Spróbuj ponownie później.',
+        content: giveawayMessages[await getGuildLanguage(interaction.guild?.id)].buttonError,
       });
     } catch (replyError) {
       logger.error(`Nie można odpowiedzieć na interakcję: ${replyError}`);
@@ -137,6 +141,8 @@ async function handleJoinGiveaway(
   interaction: ButtonInteraction,
   giveaway: GiveawayData
 ): Promise<{ updated: boolean; freshData?: GiveawayData }> {
+  const lang = await getGuildLanguage(interaction.guild?.id);
+  const messages = giveawayMessages[lang];
   const member = interaction.member as GuildMember;
   const memberRoleIds = [...member.roles.cache.keys()];
 
@@ -151,20 +157,20 @@ async function handleJoinGiveaway(
     if (result.code === 'ALREADY_JOINED') {
       const leaveButton = new ButtonBuilder()
         .setCustomId(`giveaway_leave_${giveaway.giveawayId}`)
-        .setLabel('Opuść giveaway')
+        .setLabel(messages.leaveButton)
         .setStyle(ButtonStyle.Danger);
 
       const cancelButton = new ButtonBuilder()
         .setCustomId('giveaway_cancel_ephemeral')
-        .setLabel('Anuluj')
+        .setLabel(messages.cancelButton)
         .setStyle(ButtonStyle.Secondary);
 
       const row = new ActionRowBuilder<ButtonBuilder>().addComponents(leaveButton, cancelButton);
 
       const embed = createBaseEmbed({
-        title: '🎉 Już uczestniczysz',
+        title: messages.alreadyJoinedTitle,
         description:
-          'Już dołączyłeś do tego giveawayu. Możesz opuścić giveaway naciskając przycisk poniżej.',
+          messages.alreadyJoinedDescription,
         color: COLORS.GIVEAWAY,
       });
 
@@ -175,18 +181,18 @@ async function handleJoinGiveaway(
       return { updated: false };
     }
 
-    await interaction.editReply({ content: result.message });
+    await interaction.editReply({ content: giveawayError(lang, result) });
     return { updated: false };
   }
 
   const { multiplier } = result.data;
 
   const embed = createBaseEmbed({
-    title: '🎉 Dołączono do giveaway',
+    title: messages.joinedTitle,
     description:
       multiplier > 1
-        ? `Dołączyłeś do giveawayu! Dzięki posiadanym rolom, masz **${multiplier}x** większą szansę na wygraną!`
-        : 'Dołączyłeś do giveawayu! Powodzenia!',
+        ? messages.joinedWithMultiplier(multiplier)
+        : messages.joinedDescription,
     color: COLORS.GIVEAWAY,
   });
 
@@ -201,6 +207,8 @@ async function handleLeaveGiveaway(
   interaction: ButtonInteraction,
   giveaway: GiveawayData
 ): Promise<{ updated: boolean; freshData?: GiveawayData }> {
+  const lang = await getGuildLanguage(interaction.guild?.id);
+  const messages = giveawayMessages[lang];
   const result = await leaveGiveaway(
     giveaway.giveawayId,
     interaction.guild!.id,
@@ -208,13 +216,13 @@ async function handleLeaveGiveaway(
   );
 
   if (!result.ok) {
-    await interaction.editReply({ content: result.message });
+    await interaction.editReply({ content: giveawayError(lang, result) });
     return { updated: false };
   }
 
   const embed = createBaseEmbed({
-    title: '🎉 Opuszczono giveaway',
-    description: 'Pomyślnie opuściłeś giveaway.',
+    title: messages.leftTitle,
+    description: messages.leftDescription,
     color: COLORS.GIVEAWAY,
   });
 
@@ -226,6 +234,8 @@ async function handleLeaveGiveaway(
 }
 
 async function updateGiveawayMessage(giveaway: GiveawayData, client: Client): Promise<void> {
+  const lang = await getGuildLanguage(giveaway.guildId);
+  const messages = giveawayMessages[lang];
   try {
     const guild = client.guilds.cache.get(giveaway.guildId);
     if (!guild) return;
@@ -251,13 +261,13 @@ async function updateGiveawayMessage(giveaway: GiveawayData, client: Client): Pr
 
     const joinButton = new ButtonBuilder()
       .setCustomId(`giveaway_join_${giveaway.giveawayId}`)
-      .setLabel(`Dołącz do konkursu (${chanceLabel})`)
+      .setLabel(messages.joinWithChance(chanceLabel))
       .setEmoji(joinEmoji)
       .setStyle(ButtonStyle.Secondary);
 
     const countButton = new ButtonBuilder()
       .setCustomId(`giveaway_count_${giveaway.giveawayId}`)
-      .setLabel(`Lista (${uniqueCount})`)
+      .setLabel(messages.listCount(uniqueCount))
       .setEmoji(listEmoji)
       .setStyle(ButtonStyle.Secondary);
 
@@ -273,9 +283,11 @@ async function handleShowParticipants(
   interaction: ButtonInteraction,
   giveaway: GiveawayData
 ): Promise<void> {
+  const lang = await getGuildLanguage(interaction.guild?.id);
+  const messages = giveawayMessages[lang];
   const uniqueIds = [...new Set(giveaway.participants)];
   if (uniqueIds.length === 0) {
-    await interaction.editReply('Nikt jeszcze nie dołączył do tego giveawayu.');
+    await interaction.editReply(messages.noParticipantsYet);
     return;
   }
 
@@ -291,12 +303,12 @@ async function handleShowParticipants(
   );
 
   const pages = chunk(users, 30).map((page, i, arr) => ({
-    name: `Uczestnicy (${uniqueIds.length})${arr.length > 1 ? `  - str. ${i + 1}/${arr.length}` : ''}`,
+    name: messages.participantsPage(uniqueIds.length, arr.length > 1 ? messages.pageLabel(i + 1, arr.length) : ''),
     value: page.map((u, idx) => `${idx + 1 + i * 30}. ${u}`).join('\n'),
   }));
 
   const embed = createBaseEmbed({
-    title: '🎉 Lista uczestników',
+    title: messages.participantsTitle,
     color: COLORS.GIVEAWAY,
   }).addFields(pages);
 
