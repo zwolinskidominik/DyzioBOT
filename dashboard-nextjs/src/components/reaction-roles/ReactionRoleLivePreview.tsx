@@ -4,8 +4,9 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { EmojiDisplay } from "@/components/EmojiDisplay";
 import { useLang, useMessages } from "@/i18n/LanguageProvider";
-import { reactionRolesMessages } from "@/i18n/messages/reactionRoles";
+import { reactionRoleEmbedMessages, reactionRolesMessages } from "@/i18n/messages/reactionRoles";
 import { commonMessages } from "@/i18n/messages/common";
+import type { Lang } from "@/i18n/config";
 
 interface Role {
   id: string;
@@ -20,6 +21,7 @@ interface ReactionMapping {
 }
 
 interface ReactionRoleLivePreviewProps {
+  botLang: Lang;
   title?: string | undefined;
   reactions: ReactionMapping[];
   roles: Role[];
@@ -45,11 +47,14 @@ function hexToRgba(hex: string, alpha: number): string {
 }
 
 /** Live, illustrative preview of the Discord embed a reaction-role panel will produce. */
-export function ReactionRoleLivePreview({ title, reactions, roles, embedColor }: ReactionRoleLivePreviewProps) {
+export function ReactionRoleLivePreview({
+  botLang, title, reactions, roles, embedColor,
+}: ReactionRoleLivePreviewProps) {
   const [timestamp, setTimestamp] = useState<string | null>(null);
   const { lang } = useLang();
   const m = useMessages(commonMessages).module;
   const t = useMessages(reactionRolesMessages);
+  const embed = reactionRoleEmbedMessages[botLang];
 
   useEffect(() => {
     const now = new Date();
@@ -84,7 +89,7 @@ export function ReactionRoleLivePreview({ title, reactions, roles, embedColor }:
             className="space-y-2 rounded border-l-4 bg-[#2b2d31] py-2.5 pl-3 pr-3"
             style={{ borderColor: accentColor }}
           >
-            <p className="text-sm font-semibold text-white/90">{title || "Wybierz swoją rolę"}</p>
+            <p className="text-sm font-semibold text-white/90">{title || embed.title}</p>
 
             {reactions.length === 0 ? (
               <p className="text-xs text-[#6f7690]">{t.previewEmpty}</p>
@@ -105,7 +110,7 @@ export function ReactionRoleLivePreview({ title, reactions, roles, embedColor }:
                         className="rounded px-1 font-medium"
                         style={{ color: textColor, backgroundColor: bgColor }}
                       >
-                        @{role?.name ?? "nieznana rola"}
+                        @{role?.name ?? embed.unknownRole}
                       </span>
                       {reaction.description ? (
                         <span className="truncate text-sm text-[#dbdee1]">
@@ -118,7 +123,7 @@ export function ReactionRoleLivePreview({ title, reactions, roles, embedColor }:
               </div>
             )}
 
-            <p className="text-xs text-[#dbdee1]">Kliknij reakcję, aby otrzymać rolę!</p>
+            <p className="text-xs text-[#dbdee1]">{embed.footer}</p>
           </div>
 
           {reactions.length > 0 ? (
