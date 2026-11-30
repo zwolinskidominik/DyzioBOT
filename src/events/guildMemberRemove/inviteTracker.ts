@@ -1,3 +1,5 @@
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { inviteTrackerMessages } from '../../i18n/messages/inviteTracker';
 import { GuildMember, Client, TextChannel, EmbedBuilder, ColorResolvable } from 'discord.js';
 import {
   getConfig,
@@ -41,12 +43,19 @@ export default async function run(member: GuildMember, _client: Client): Promise
     const isVanity = inviteCode != null && guild.vanityURLCode != null && inviteCode === guild.vanityURLCode;
     const situationKey: LeaveSituation = isVanity ? 'vanity' : inviterId ? 'normal' : 'unknown';
     const situation = LEAVE_SITUATIONS[situationKey];
+    const lang = await getGuildLanguage(guild.id);
+    const messages = inviteTrackerMessages[lang];
+    const variations = {
+      normal: { title: messages.leaveNormalTitle, body: messages.leaveNormalBody },
+      unknown: { title: messages.leaveUnknownTitle, body: messages.leaveUnknownBody },
+      vanity: { title: messages.leaveVanityTitle, body: messages.leaveVanityBody },
+    };
 
-    let inviterName = 'nieznany';
+    let inviterName = messages.unknown;
     if (isVanity) {
-      inviterName = 'niestandardowe zaproszenie';
+      inviterName = messages.vanity;
     } else if (inviterId) {
-      inviterName = await resolveInviterUsername(member.client, inviterId);
+      inviterName = await resolveInviterUsername(member.client, inviterId, lang);
     }
 
     const ctx: MessageContext = {
@@ -58,7 +67,7 @@ export default async function run(member: GuildMember, _client: Client): Promise
     };
 
     const template = config.leave.messages[situationKey];
-    const resolved = buildInviteMessage(template, situation, ctx, config.leave.embed, config.leave.embedColor);
+    const resolved = buildInviteMessage(template, situation, ctx, config.leave.embed, config.leave.embedColor, variations[situationKey]);
     await sendResolved(logChannel, resolved);
   } catch (error) {
     logger.error(`[InviteTracker] Błąd w guildMemberRemove: ${error}`);
@@ -77,15 +86,18 @@ async function handleBotRemove(
   const logChannel = member.guild.channels.cache.get(logChannelId) as TextChannel | undefined;
   if (!logChannel) return;
 
+  const lang = await getGuildLanguage(member.guild.id);
+  const messages = inviteTrackerMessages[lang];
+
   const ctx: MessageContext = {
     memberMention: `<@${member.id}>`,
     memberName: member.user.username,
-    inviterName: 'nieznany',
+    inviterName: messages.unknown,
     inviteCount: '0',
     inviteCode: '-',
   };
 
-  const resolved = buildInviteMessage(template, LEAVE_SITUATIONS.botRemove, ctx, useEmbed, embedColor);
+  const resolved = buildInviteMessage(template, LEAVE_SITUATIONS.botRemove, ctx, useEmbed, embedColor, { title: messages.botRemovedTitle, body: messages.botRemovedBody });
   await sendResolved(logChannel, resolved);
 }
 

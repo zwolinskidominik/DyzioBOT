@@ -1,3 +1,5 @@
+import { DEFAULT_LANG, type Lang } from '../i18n';
+import { inviteTrackerMessages } from '../i18n/messages/inviteTracker';
 import { Client, escapeMarkdown } from 'discord.js';
 import { InviteEntryModel } from '../models/InviteEntry';
 import { InviteTrackerConfigModel } from '../models/InviteTrackerConfig';
@@ -156,9 +158,9 @@ export const LEAVE_SITUATIONS: Record<LeaveSituation, SituationMeta> = {
  * już opuścił serwer. Znaki markdown (np. „_” w nazwie) są escapowane, bo szablony owijają
  * nazwę w **pogrubienie** - „__x__” zmieniłoby się w podkreślenie.
  */
-export async function resolveInviterUsername(client: Client, inviterId: string): Promise<string> {
+export async function resolveInviterUsername(client: Client, inviterId: string, lang: Lang = DEFAULT_LANG): Promise<string> {
   const user = await client.users.fetch(inviterId).catch(() => null);
-  return user ? escapeMarkdown(user.username) : 'nieznany';
+  return user ? escapeMarkdown(user.username) : inviteTrackerMessages[lang].unknown;
 }
 
 export interface MessageContext {
@@ -199,10 +201,13 @@ export function buildInviteMessage(
   ctx: MessageContext,
   useEmbed: boolean,
   embedColor?: string,
+  localized?: { title: string; body: string },
 ): ResolvedMessage {
-  const raw = customTemplate.trim() ? customTemplate : situation.defaultTemplate;
+  const textOverride = customTemplate.trim();
+  const useDefault = !textOverride || (localized && textOverride === situation.defaultTemplate.trim());
+  const raw = useDefault ? localized?.body ?? situation.defaultTemplate : customTemplate;
   const text = replaceVariables(raw, ctx);
-  return useEmbed ? { text, embed: { color: embedColor?.trim() || situation.accent, title: situation.embedTitle } } : { text };
+  return useEmbed ? { text, embed: { color: embedColor?.trim() || situation.accent, title: localized?.title ?? situation.embedTitle } } : { text };
 }
 
 /* ── Config ──────────────────────────────────────────────────────── */

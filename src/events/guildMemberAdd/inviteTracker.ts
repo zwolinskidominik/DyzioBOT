@@ -1,3 +1,5 @@
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { inviteTrackerMessages } from '../../i18n/messages/inviteTracker';
 import { GuildMember, Client, TextChannel, EmbedBuilder, AuditLogEvent, ColorResolvable, escapeMarkdown } from 'discord.js';
 import { syncGuildInvites, recordConsumedInvite, getInviterTotalUses } from '../../services/inviteUsageService';
 import { detectUsedInvite, fetchGuildVanity } from '../../cache/inviteCache';
@@ -75,14 +77,22 @@ export default async function run(member: GuildMember, _client: Client): Promise
     const isSelfInvite = inviterId === member.id;
     const situationKey: JoinSituation = isVanity ? 'vanity' : isSelfInvite ? 'selfInvite' : inviterId ? 'normal' : 'unknown';
     const situation = JOIN_SITUATIONS[situationKey];
+    const lang = await getGuildLanguage(guild.id);
+    const messages = inviteTrackerMessages[lang];
+    const variations = {
+      normal: { title: messages.joinNormalTitle, body: messages.joinNormalBody },
+      unknown: { title: messages.joinUnknownTitle, body: messages.joinUnknownBody },
+      vanity: { title: messages.joinVanityTitle, body: messages.joinVanityBody },
+      selfInvite: { title: messages.joinSelfTitle, body: messages.joinSelfBody },
+    };
 
-    let inviterName = 'nieznany';
+    let inviterName = messages.unknown;
     let inviteCountText = '0';
 
     if (isVanity) {
-      inviterName = 'niestandardowe zaproszenie';
+      inviterName = messages.vanity;
     } else if (inviterId) {
-      inviterName = await resolveInviterUsername(member.client, inviterId);
+      inviterName = await resolveInviterUsername(member.client, inviterId, lang);
 
       // Suma użyć WSZYSTKICH zaproszeń tej osoby, jakie bot widział (także wygasłych/usuniętych/
       // zużytych) - obejmuje historię sprzed wdrożenia bota, bo liczniki pochodzą z Discorda.
@@ -105,7 +115,7 @@ export default async function run(member: GuildMember, _client: Client): Promise
     };
 
     const template = config.join.messages[situationKey];
-    const resolved = buildInviteMessage(template, situation, ctx, config.join.embed, config.join.embedColor);
+    const resolved = buildInviteMessage(template, situation, ctx, config.join.embed, config.join.embedColor, variations[situationKey]);
     await sendResolved(logChannel, resolved);
   } catch (error) {
     logger.error(`[InviteTracker] Błąd w guildMemberAdd: ${error}`);
@@ -125,7 +135,9 @@ async function handleBotAdd(
   const logChannel = member.guild.channels.cache.get(logChannelId) as TextChannel | undefined;
   if (!logChannel) return;
 
-  let inviterName = 'nieznany';
+  const lang = await getGuildLanguage(member.guild.id);
+  const messages = inviteTrackerMessages[lang];
+  let inviterName = messages.unknown;
   try {
     const logs = await member.guild.fetchAuditLogs({ type: AuditLogEvent.BotAdd, limit: 5 });
     const entry = logs.entries.find((e) => e.target?.id === member.id);
@@ -142,7 +154,7 @@ async function handleBotAdd(
     inviteCode: '-',
   };
 
-  const resolved = buildInviteMessage(template, JOIN_SITUATIONS.botAdd, ctx, useEmbed, embedColor);
+  const resolved = buildInviteMessage(template, JOIN_SITUATIONS.botAdd, ctx, useEmbed, embedColor, { title: messages.botAddedTitle, body: messages.botAddedBody });
   await sendResolved(logChannel, resolved);
 }
 

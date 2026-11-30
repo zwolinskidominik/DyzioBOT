@@ -9,6 +9,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/error-state";
 import { SlideIn } from "@/components/ui/animated";
 import { fetchWithAuth } from "@/lib/fetchWithAuth";
+import { fetchGuildBotLanguage } from "@/lib/guildBotLanguage";
+import { invitePreviewsEn } from "@/i18n/messages/invitePreviewsEn";
 import { fetchGuildData } from "@/lib/cache";
 import { toSortedDiscordChannels } from "@/lib/discordOrdering";
 import { useDirtyState } from "@/components/DirtyStateProvider";
@@ -274,6 +276,7 @@ export default function InviteTrackerPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [channels, setChannels] = useState<Channel[]>([]);
+  const [botLanguage, setBotLanguage] = useState<'pl' | 'en'>('pl');
   const [config, setConfig] = useState<ConfigState>(EMPTY_CONFIG);
   const [channelErrors, setChannelErrors] = useState<{ join: boolean; leave: boolean }>({ join: false, leave: false });
   const [activeTab, setActiveTab] = useState<{ join: string; leave: string }>({ join: "normal", leave: "normal" });
@@ -284,10 +287,12 @@ export default function InviteTrackerPage() {
       try {
         setLoading(true);
 
-        const [channelsData, configRes] = await Promise.all([
+        const [channelsData, configRes, language] = await Promise.all([
           fetchGuildData<Channel[]>(guildId, "channels", `/api/guild/${guildId}/channels`),
           fetchWithAuth(`/api/guild/${guildId}/invite-tracker/config`),
+          fetchGuildBotLanguage(guildId),
         ]);
+        setBotLanguage(language);
 
         let textChannels: Channel[] = [];
         if (channelsData) {
@@ -432,6 +437,7 @@ export default function InviteTrackerPage() {
         <SlideIn direction="up" delay={150}>
           <InviteSection
             sectionKey="join"
+            botLanguage={botLanguage}
             icon={<LogIn className="h-[17px] w-[17px]" />}
             title={t.joinTitle}
             offLoc={t.joinOff}
@@ -454,6 +460,7 @@ export default function InviteTrackerPage() {
         <SlideIn direction="up" delay={170}>
           <InviteSection
             sectionKey="leave"
+            botLanguage={botLanguage}
             icon={<LogOut className="h-[17px] w-[17px]" />}
             title={t.leaveTitle}
             offLoc={t.leaveOff}
@@ -481,6 +488,7 @@ export default function InviteTrackerPage() {
 
 interface InviteSectionProps<M extends Record<string, string>> {
   sectionKey: "join" | "leave";
+  botLanguage: 'pl' | 'en';
   icon: React.ReactNode;
   title: string;
   offLoc: string;
@@ -500,7 +508,7 @@ interface InviteSectionProps<M extends Record<string, string>> {
 }
 
 function InviteSection<M extends Record<string, string>>({
-  sectionKey, icon, title, offLoc, situations, channels, state, activeSituationId, channelError,
+  sectionKey, botLanguage, icon, title, offLoc, situations, channels, state, activeSituationId, channelError,
   onSelectTab, onToggleSection, onChannelChange, onTextChange, onReset, onClear, onToggleEmbed, onEmbedColorChange,
 }: InviteSectionProps<M>) {
   const t = useMessages(inviteTrackerMessages);
@@ -513,8 +521,9 @@ function InviteSection<M extends Record<string, string>>({
   const channelName = channels.find((c) => c.id === state.logChannelId)?.name;
   const channelText = channelName ? `# ${channelName}` : t.noChannel;
   const currentText = state.messages[situation.id] || "";
-  const usingDefault = !currentText.trim();
-  const shownText = usingDefault ? situation.defaultTemplate : currentText;
+  const usingDefault = !isCustomized(currentText, situation.defaultTemplate);
+  const englishPreview = botLanguage === 'en' ? invitePreviewsEn[sectionKey][situation.id] : undefined;
+  const shownText = usingDefault ? englishPreview?.body ?? situation.defaultTemplate : currentText;
   const previewText = resolvePreviewText(shownText, situation.fill);
   const iconBg = sectionKey === "leave" ? "rgba(239,68,68,0.15)" : "rgba(34,197,94,0.15)";
   const iconColor = sectionKey === "leave" ? "#fca5a5" : "#86efac";
@@ -662,7 +671,7 @@ function InviteSection<M extends Record<string, string>>({
               content={previewText}
               avatarUrl="/deezy.png"
               compact
-              embed={state.embed ? { color: state.embedColor || situation.accent, title: situation.embedTitle } : undefined}
+              embed={state.embed ? { color: state.embedColor || situation.accent, title: englishPreview?.title ?? situation.embedTitle } : undefined}
             />
 
             {!live ? (
