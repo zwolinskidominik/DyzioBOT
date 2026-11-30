@@ -5,6 +5,7 @@ import { sayMessages } from './messages/say';
 import { moderationMessages } from './messages/moderation';
 import { logMessages } from './messages/logs';
 import { greetingMessages } from './messages/greetings';
+import { levelMessages } from './messages/levels';
 import { ticketMessages } from './messages/tickets';
 import { antiSpamMessages } from './messages/antiSpam';
 
@@ -20,5 +21,6 @@ export const ALL_CATALOGS: Record<string, Messages<unknown>> = {
   logs: logMessages,
   antiSpam: antiSpamMessages,
   greetings: greetingMessages,
+  levels: levelMessages,
   tickets: ticketMessages,
 };

@@ -2,6 +2,7 @@ import { SlashCommandBuilder, ChatInputCommandInteraction, AttachmentBuilder } f
 import { xpForLevel, deltaXp } from '../../utils/levelMath';
 import { getUserRank, getCurrentXp, getConfig } from '../../services/xpService';
 import { CanvasRankCard } from '../../utils/canvasRankCard';
+import { getGuildLanguage } from '../../i18n/guildLanguage';
 
 export const data = new SlashCommandBuilder()
   .setName('level')
@@ -17,6 +18,7 @@ export async function run({ interaction }: { interaction: ChatInputCommandIntera
 
   const target = interaction.options.getUser('user') ?? interaction.user;
   const gid = interaction.guildId!;
+  const lang = await getGuildLanguage(gid);
   const cachedData = await getCurrentXp(gid, target.id);
   const level = cachedData.level;
   const xp = cachedData.xp;
@@ -36,6 +38,7 @@ export async function run({ interaction }: { interaction: ChatInputCommandIntera
     avatarURL: target.displayAvatarURL({ extension: 'png', size: 1024 }),
     themeColor: cfg?.cardThemeColor,
     showRank: cfg?.showRankBadge ?? true,
+    lang,
   });
 
   const cardBuffer = await rankCard.build();
