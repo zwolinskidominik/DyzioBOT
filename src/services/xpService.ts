@@ -151,9 +151,10 @@ export async function setXp(
   guildId: string,
   userId: string,
   totalXp: number,
+  lang: Lang = DEFAULT_LANG,
 ): Promise<ServiceResult<SetXpData>> {
   if (!Number.isFinite(totalXp) || totalXp < 0) {
-    return fail('INVALID_VALUE', 'Wartość XP musi być liczbą >= 0');
+    return fail('INVALID_VALUE', levelMessages[lang].invalidXp);
   }
 
   const { level, xpIntoLevel } = computeLevelProgress(totalXp);
@@ -174,9 +175,10 @@ export async function setLevel(
   guildId: string,
   userId: string,
   level: number,
+  lang: Lang = DEFAULT_LANG,
 ): Promise<ServiceResult<SetXpData>> {
   if (!Number.isFinite(level) || level < 1) {
-    return fail('INVALID_VALUE', 'Poziom musi być liczbą >= 1');
+    return fail('INVALID_VALUE', levelMessages[lang].invalidLevel);
   }
 
   await LevelModel.findOneAndUpdate(

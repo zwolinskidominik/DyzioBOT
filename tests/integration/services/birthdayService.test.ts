@@ -17,6 +17,12 @@ const UID = 'user-1';
 /*  parseBirthdayDate (pure)                                         */
 /* ================================================================ */
 describe('parseBirthdayDate', () => {
+  it('reports an invalid date format in English', () => {
+    const result = parseBirthdayDate('2004/04/15', 'en');
+
+    expect(result.errorMessage).toBe('Invalid date format. Use `DD-MM-YYYY` or `DD-MM`.');
+  });
+
   it('parses DD-MM-YYYY format', () => {
     const r = parseBirthdayDate('15-04-1994');
     expect(r.isValid).toBe(true);

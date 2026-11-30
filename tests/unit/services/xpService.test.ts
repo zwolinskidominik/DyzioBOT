@@ -225,6 +225,16 @@ describe('setXp', () => {
     if (!res.ok) expect(res.code).toBe('INVALID_VALUE');
   });
 
+  it('returns an English validation error when requested', async () => {
+    const result = await setXp(GID, 'u1', -1, 'en');
+
+    expect(result).toEqual({
+      ok: false,
+      code: 'INVALID_VALUE',
+      message: 'XP must be a number greater than or equal to 0.',
+    });
+  });
+
   it('fails for NaN', async () => {
     const res = await setXp(GID, 'u1', NaN);
     expect(res.ok).toBe(false);

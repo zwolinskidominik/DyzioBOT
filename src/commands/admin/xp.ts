@@ -3,6 +3,8 @@ import { modifyXp, setXp, setLevel, flush } from '../../services/xpService';
 import { notifyLevelUp } from '../../services/levelNotifier';
 import { createErrorEmbed } from '../../utils/embedHelpers';
 import logger from '../../utils/logger';
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { levelMessages } from '../../i18n/messages/levels';
 
 export const data = new SlashCommandBuilder()
   .setName('xp')
@@ -45,9 +47,11 @@ export const options = {
 
 export async function run({ interaction }: { interaction: ChatInputCommandInteraction }) {
   await interaction.deferReply();
+  const gid = interaction.guildId!;
+  const lang = await getGuildLanguage(gid);
+  const messages = levelMessages[lang];
 
   try {
-    const gid = interaction.guildId!;
     const subcommand = interaction.options.getSubcommand();
     const user = interaction.options.getUser('user', true);
 
@@ -59,12 +63,12 @@ export async function run({ interaction }: { interaction: ChatInputCommandIntera
 
       if (isNaN(numericValue) || numericValue < 0) {
         return interaction.editReply({
-          embeds: [createErrorEmbed('Nieprawidłowa wartość. Użyj liczby lub liczby z suffixem L (np. 1000 lub 5L)')],
+          embeds: [createErrorEmbed(messages.invalidValue)],
         });
       }
 
       if (isLevelSet) {
-        const result = await setLevel(gid, user.id, numericValue);
+        const result = await setLevel(gid, user.id, numericValue, lang);
         if (!result.ok) {
           return interaction.editReply({ embeds: [createErrorEmbed(result.message)] });
         }
@@ -73,10 +77,10 @@ export async function run({ interaction }: { interaction: ChatInputCommandIntera
         await notifyLevelUp(interaction.client, gid, user.id, result.data.level).catch(() => null);
 
         return interaction.editReply({
-          content: `🔧 Ustawiono poziom **${result.data.level}** użytkownikowi <@${user.id}>`,
+          content: messages.levelSet(result.data.level, user.id),
         });
       } else {
-        const result = await setXp(gid, user.id, numericValue);
+        const result = await setXp(gid, user.id, numericValue, lang);
         if (!result.ok) {
           return interaction.editReply({ embeds: [createErrorEmbed(result.message)] });
         }
@@ -85,7 +89,7 @@ export async function run({ interaction }: { interaction: ChatInputCommandIntera
         await notifyLevelUp(interaction.client, gid, user.id, result.data.level).catch(() => null);
 
         return interaction.editReply({
-          content: `🔧 Ustawiono **${numericValue}** punktów XP użytkownikowi <@${user.id}>`,
+          content: messages.xpSet(numericValue, user.id),
         });
       }
     }
@@ -97,10 +101,10 @@ export async function run({ interaction }: { interaction: ChatInputCommandIntera
     const sign = delta > 0 ? '+' : '−';
 
     return interaction.editReply({
-      content: `✅ ${sign}${Math.abs(delta)} XP dla <@${user.id}>`,
+      content: messages.xpChanged(sign, Math.abs(delta), user.id),
     });
   } catch (error) {
     logger.error(`[xp] Błąd wykonania komendy: ${error}`);
-    return interaction.editReply({ embeds: [createErrorEmbed('Wystąpił błąd podczas wykonywania komendy.')] });
+    return interaction.editReply({ embeds: [createErrorEmbed(messages.xpError)] });
   }
 }
