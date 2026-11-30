@@ -6,6 +6,9 @@ import mongoose from 'mongoose';
 import { z } from 'zod';
 import { parseJsonBody, snowflake } from '@/lib/apiValidation';
 import { requireChannelsInGuild } from '@/lib/guildChannels';
+import { DEFAULT_LANG, isLang } from '@/i18n/config';
+import { reactionRoleEmbedMessages } from '@/i18n/messages/reactionRoles';
+import GuildSettings from '@/models/GuildSettings';
 
 const reactionRoleMappingSchema = new mongoose.Schema({
   emoji: { type: String, required: true },
@@ -116,6 +119,32 @@ const reactionMapping = z.object({
   description: z.string().max(100).nullish(),
 });
 type ReactionMapping = z.infer<typeof reactionMapping>;
+
+async function buildPanelMessage(
+  guildId: string,
+  title: string | null | undefined,
+  reactions: ReactionMapping[],
+  embedColor: string | undefined,
+) {
+  const settings = await GuildSettings.findOne({ guildId })
+    .select('language')
+    .lean<{ language?: string }>();
+  const language = settings?.language;
+  const copy = reactionRoleEmbedMessages[isLang(language) ? language : DEFAULT_LANG];
+
+  return {
+    embeds: [{
+      title: title || copy.title,
+      description: reactions.map(({ emoji, roleId, description }) =>
+        `${emoji} - <@&${roleId}>${description ? ` • ${description}` : ''}`
+      ).join('\n'),
+      color: toEmbedColorInt(embedColor),
+      footer: { text: copy.footer },
+    }],
+    allowed_mentions: { parse: [] },
+  };
+}
+
 const panelTitle = z.string().max(256).optional();
 const createPanelBody = z.object({
   channelId: snowflake,
@@ -154,14 +183,7 @@ export async function POST(
 
     await connectDB();
 
-    const embed = {
-      title: title || 'Wybierz swoją rolę',
-      description: reactions.map((r) =>
-        `${r.emoji} - <@&${r.roleId}>${r.description ? ` • ${r.description}` : ''}`
-      ).join('\n'),
-      color: toEmbedColorInt(embedColor),
-      footer: { text: 'Kliknij reakcję, aby otrzymać rolę!' },
-    };
+    const message = await buildPanelMessage(guildId, title, reactions, embedColor);
 
     const messageResponse = await fetch(
       `https://discord.com/api/v10/channels/${channelId}/messages`,
@@ -171,9 +193,7 @@ export async function POST(
           'Authorization': `Bot ${process.env.DISCORD_BOT_TOKEN}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          embeds: [embed],
-        }),
+        body: JSON.stringify(message),
       }
     );
 
@@ -243,6 +263,7 @@ export async function PATCH(
     const finalEmbedColor = (typeof embedColor === 'string' && HEX_COLOR_PATTERN.test(embedColor))
       ? embedColor
       : existing.embedColor || DEFAULT_EMBED_COLOR;
+    const message = await buildPanelMessage(guildId, finalTitle, finalReactions, finalEmbedColor);
 
     // Try to delete old Discord message (silent fail)
     await fetch(
@@ -255,16 +276,6 @@ export async function PATCH(
 
     await delay(500);
 
-    // Send new message
-    const embed = {
-      title: finalTitle || 'Wybierz swoją rolę',
-      description: finalReactions.map((r) =>
-        `${r.emoji} - <@&${r.roleId}>${r.description ? ` • ${r.description}` : ''}`
-      ).join('\n'),
-      color: toEmbedColorInt(finalEmbedColor),
-      footer: { text: 'Kliknij reakcję, aby otrzymać rolę!' },
-    };
-
     const messageResponse = await fetch(
       `https://discord.com/api/v10/channels/${targetChannelId}/messages`,
       {
@@ -273,7 +284,7 @@ export async function PATCH(
           'Authorization': `Bot ${process.env.DISCORD_BOT_TOKEN}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ embeds: [embed] }),
+        body: JSON.stringify(message),
       }
     );
 

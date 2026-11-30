@@ -31,6 +31,7 @@ interface ReactionRole {
 
 interface ActivePanelCardProps {
   reactionRole: ReactionRole;
+  defaultTitle: string;
   channelName: string;
   roles: Role[];
   isEditing: boolean;
@@ -43,6 +44,7 @@ interface ActivePanelCardProps {
 
 export function ActivePanelCard({
   reactionRole,
+  defaultTitle,
   channelName,
   roles,
   isEditing,
@@ -75,7 +77,7 @@ export function ActivePanelCard({
               drugiej linii — długa nazwa kanału rozpychała wcześniej cały nagłówek. Od lg bez zmian. */}
           <div className="min-w-0 space-y-0.5">
             <p className="break-words text-sm font-semibold text-white/90 lg:truncate">
-              {reactionRole.title ?? t.titlePlaceholder}
+              {reactionRole.title || defaultTitle}
             </p>
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[#8d94a8]">
               <Hash className="h-3 w-3 shrink-0" />

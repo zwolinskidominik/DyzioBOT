@@ -1,7 +1,19 @@
 import { defineMessages } from "../config";
 import { plural } from "@/lib/plural";
 
-/** Role za reakcje (/[guildId]/reaction-roles). Treść embeda w podglądzie zostaje po polsku, tak jak wysyła ją bot. */
+export const reactionRoleEmbedMessages = defineMessages({
+  pl: {
+    title: "Wybierz swoją rolę",
+    footer: "Kliknij reakcję, aby otrzymać rolę!",
+    unknownRole: "nieznana rola",
+  },
+  en: {
+    title: "Choose your role",
+    footer: "Click a reaction to get a role!",
+    unknownRole: "unknown role",
+  },
+});
+
 export const reactionRolesMessages = defineMessages({
   pl: {
     title: "Role za Reakcje",
@@ -39,7 +51,7 @@ export const reactionRolesMessages = defineMessages({
     pickChannelPlaceholder: "Wybierz kanał...",
     embedTitle: "Tytuł embeda (opcjonalnie)",
     embedColor: "Kolor embeda",
-    titlePlaceholder: "Wybierz swoją rolę",
+    titlePlaceholder: "Wpisz własny tytuł...",
     addReaction: "Dodaj reakcję",
     emoji: "Emoji",
     customEmoji: "Lub wpisz własne emoji",
@@ -101,7 +113,7 @@ export const reactionRolesMessages = defineMessages({
     pickChannelPlaceholder: "Pick a channel...",
     embedTitle: "Embed title (optional)",
     embedColor: "Embed color",
-    titlePlaceholder: "Pick your role",
+    titlePlaceholder: "Enter a custom title...",
     addReaction: "Add reaction",
     emoji: "Emoji",
     customEmoji: "Or type your own emoji",

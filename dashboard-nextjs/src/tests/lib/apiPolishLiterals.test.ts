@@ -17,7 +17,6 @@ const SCANNED_DIRS = ["app/api", "lib"];
 const ALLOWED_FILES = new Set([
   "app/api/guild/[guildId]/disboard/config/route.ts", // domyślna wiadomość bota
   "app/api/guild/[guildId]/stream-config/route.ts", // domyślny szablon powiadomienia
-  "app/api/guild/[guildId]/reaction-roles/route.ts", // embed panelu ról wysyłany przez bota
   "app/api/guild/[guildId]/tickets/config/route.ts", // domyślny panel ticketów
   "lib/greetingChannelVars.ts",
   "lib/legal.ts", // dane administratora

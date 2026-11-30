@@ -21,11 +21,13 @@ import { ReactionRoleLivePreview } from "@/components/reaction-roles/ReactionRol
 import { ActivePanelCard } from "@/components/reaction-roles/ActivePanelCard";
 import { fetchGuildData } from "@/lib/cache";
 import { fetchWithAuth } from "@/lib/fetchWithAuth";
+import { fetchGuildBotLanguage } from "@/lib/guildBotLanguage";
 import { notifyModulesStatusChanged } from "@/lib/modulesStatusBus";
 import { SlideIn } from "@/components/ui/animated";
 import { cn } from "@/lib/utils";
 import { useMessages } from "@/i18n/LanguageProvider";
-import { reactionRolesMessages } from "@/i18n/messages/reactionRoles";
+import { reactionRoleEmbedMessages, reactionRolesMessages } from "@/i18n/messages/reactionRoles";
+import { DEFAULT_LANG, type Lang } from "@/i18n/config";
 import { commonMessages } from "@/i18n/messages/common";
 
 interface Channel {
@@ -131,6 +133,7 @@ export default function ReactionRolesPage() {
   const [channels, setChannels] = useState<Channel[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [reactionRoles, setReactionRoles] = useState<ReactionRole[]>([]);
+  const [botLang, setBotLang] = useState<Lang>(DEFAULT_LANG);
   const [enabled, setEnabled] = useState(true);
   const [savingEnabled, setSavingEnabled] = useState(false);
 
@@ -149,36 +152,41 @@ export default function ReactionRolesPage() {
   const [rolePopoverOpen, setRolePopoverOpen] = useState(false);
 
   useEffect(() => {
+    let active = true;
     const fetchData = async () => {
       try {
         setLoading(true);
-        const [channelsData, rolesData, rrRes, configRes] = await Promise.all([
+        const [channelsData, rolesData, rrRes, configRes, language] = await Promise.all([
           fetchGuildData<Channel[]>(guildId, "channels", `/api/discord/guild/${guildId}/channels`),
           fetchGuildData<Role[]>(guildId, "roles", `/api/discord/guild/${guildId}/roles`),
           fetchWithAuth(`/api/guild/${guildId}/reaction-roles`),
           fetchWithAuth(`/api/guild/${guildId}/reaction-roles/config`),
+          fetchGuildBotLanguage(guildId),
         ]);
 
+        if (!active) return;
+        setBotLang(language);
         setChannels(channelsData.filter((ch) => ch.type === 0 || ch.type === 5));
         setRoles(rolesData.filter((r) => r.id !== guildId && r.name !== "@everyone"));
 
         if (rrRes.ok) {
           const data: ReactionRole[] = await rrRes.json() as ReactionRole[];
-          setReactionRoles(data);
+          if (active) setReactionRoles(data);
         }
 
         if (configRes.ok) {
           const configData = await configRes.json() as { enabled?: boolean };
-          setEnabled(configData.enabled !== false);
+          if (active) setEnabled(configData.enabled !== false);
         }
       } catch {
-        setError(m.loadError);
+        if (active) setError(m.loadError);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     void fetchData();
+    return () => { active = false; };
   }, [guildId]);
 
   const handleToggleEnabled = async (next: boolean) => {
@@ -334,7 +342,7 @@ export default function ReactionRolesPage() {
         body: JSON.stringify({
           messageId: editingPanel.messageId,
           channelId: selectedChannelId || editingPanel.channelId,
-          title: title || undefined,
+          title,
           embedColor,
           reactions,
         }),
@@ -726,7 +734,13 @@ export default function ReactionRolesPage() {
                   <span className="h-2 w-2 rounded-full bg-emerald-500" />
                   {m.livePreview}
                 </div>
-                <ReactionRoleLivePreview title={title} reactions={previewReactions} roles={roles} embedColor={previewEmbedColor || embedColor} />
+                <ReactionRoleLivePreview
+                  botLang={botLang}
+                  title={title}
+                  reactions={previewReactions}
+                  roles={roles}
+                  embedColor={previewEmbedColor || embedColor}
+                />
                 <p className="text-xs text-[#6f7690]">
                   {t.previewHint}
                 </p>
@@ -750,6 +764,7 @@ export default function ReactionRolesPage() {
                 <SlideIn key={rr._id} direction="up" delay={index * 50}>
                   <ActivePanelCard
                     reactionRole={rr}
+                    defaultTitle={reactionRoleEmbedMessages[botLang].title}
                     channelName={getChannelName(rr.channelId)}
                     roles={roles}
                     isEditing={editingPanel?._id === rr._id}
