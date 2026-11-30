@@ -1,3 +1,5 @@
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { greetingMessages } from '../../i18n/messages/greetings';
 import { GuildMember } from 'discord.js';
 import { GreetingsConfigurationModel } from '../../models/GreetingsConfiguration';
 import {
@@ -5,19 +7,6 @@ import {
   buildGreetingMessage,
 } from '../../utils/greetingMessageBuilder';
 import logger from '../../utils/logger';
-
-const DEFAULT_WELCOME_MESSAGE =
-  `### Witaj {user} na {server}\n\n` +
-  `**Witamy na pokładzie!**\n` +
-  `Gratulacje, właśnie wbiłeś/aś do miejsca, w którym gry są poważniejsze niż życie… prawie.\n\n` +
-  `➔ Przeczytaj {rulesChannel}\n` +
-  `➔ Wybierz role {rolesChannel}\n` +
-  `➔ Przywitaj się z nami {chatChannel}\n\n` +
-  `**Rozgość się i znajdź ekipę do grania.**`;
-
-const DEFAULT_DM_MESSAGE =
-  `Cześć {username}, witaj na {server}!\n\n` +
-  `Zajrzyj na {rulesChannel}, dobierz role na {rolesChannel} i śmiało wskakuj na {chatChannel}.`;
 
 export default async function run(member: GuildMember): Promise<void> {
   try {
@@ -40,12 +29,15 @@ export default async function run(member: GuildMember): Promise<void> {
       return;
     }
 
+    const lang = await getGuildLanguage(guild.id);
+    const messages = greetingMessages[lang];
     const welcomeMessage = await buildGreetingMessage({
       member,
       config,
       moduleKey: 'welcome',
-      defaultMessage: DEFAULT_WELCOME_MESSAGE,
-      defaultTitle: 'Witaj na {server}',
+      defaultMessage: messages.welcomeMessage,
+      lang,
+      defaultTitle: messages.welcomeTitle,
       defaultColor: GREETING_DEFAULT_COLORS.welcome,
       mentionUser: true,
     });
@@ -63,8 +55,9 @@ export default async function run(member: GuildMember): Promise<void> {
           member,
           config,
           moduleKey: 'dm',
-          defaultMessage: DEFAULT_DM_MESSAGE,
-          defaultTitle: 'Witaj na {server}',
+          defaultMessage: messages.dmMessage,
+          lang,
+          defaultTitle: messages.welcomeTitle,
           defaultColor: GREETING_DEFAULT_COLORS.dm,
           directMessage: true,
         });
