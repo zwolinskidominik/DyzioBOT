@@ -1,3 +1,5 @@
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { tempChannelMessages } from '../../i18n/messages/tempChannels';
 import {
   VoiceState,
   ChannelType,
@@ -91,6 +93,7 @@ function isVoiceChannel(channel: GuildChannel): channel is VoiceChannel {
 
 
 async function createTemporaryChannel(newState: VoiceState): Promise<VoiceChannel> {
+  const messages = tempChannelMessages[await getGuildLanguage(newState.guild?.id)];
   const guild = newState.guild;
   const parentChannel = (newState.channel as GuildChannel)?.parent;
 
@@ -99,8 +102,8 @@ async function createTemporaryChannel(newState: VoiceState): Promise<VoiceChanne
   }
 
   const channelName = newState.member 
-    ? `Kanał - ${newState.member.displayName}`
-    : `Tymczasowy kanał`;
+    ? messages.unnamedChannel(newState.member.displayName)
+    : messages.defaultChannel;
 
   const channelOptions: GuildChannelCreateOptions & { type: GuildChannelTypes } = {
     name: channelName,
@@ -165,14 +168,16 @@ async function saveTemporaryChannelRecord(newState: VoiceState, newChannel: Voic
 }
 
 async function sendControlPanel(channel: VoiceChannel, tempChannelData: TempChannelData): Promise<void> {
+  const lang = await getGuildLanguage(channel.guild?.id);
+  const messages = tempChannelMessages[lang];
   try {
     const embed = createBaseEmbed({
-      title: '⚙️ Panel zarządzania kanałem',
-      description: `<@${tempChannelData.ownerId}> - Witaj na swoim tymczasowym kanale!`,
+      title: messages.initialPanelTitle,
+      description: messages.initialPanelWelcome(tempChannelData.ownerId),
       timestamp: false,
-    }).setFooter({ text: 'Użyj przycisków poniżej, aby zarządzać tym kanałem głosowym' });
+    }).setFooter({ text: messages.initialPanelInstructions });
 
-    const [buttons, buttons2] = createControlPanelButtons();
+    const [buttons, buttons2] = createControlPanelButtons(lang);
 
     const message = await channel.send({
       content: `<@${tempChannelData.ownerId}>`,
@@ -216,6 +221,8 @@ async function moveUserToChannel(newState: VoiceState, newChannel: VoiceChannel)
 }
 
 async function cleanupEmptyTempChannel(oldState: VoiceState, newState: VoiceState): Promise<void> {
+  const lang = await getGuildLanguage(oldState.guild?.id);
+  const messages = tempChannelMessages[lang];
   if (!oldState.channel) {
     return;
   }
@@ -263,14 +270,14 @@ async function cleanupEmptyTempChannel(oldState: VoiceState, newState: VoiceStat
           const controlMessage = await oldState.channel.messages.fetch(tempChannel.controlMessageId);
           
           const embed = createBaseEmbed({
-            title: '🎛️ Panel Zarządzania Kanałem',
+            title: messages.panelTitle,
             description:
-              `<@${newOwner.id}> - Witaj w swoim tymczasowym kanale!\n\n` +
-              `Użyj przycisków poniżej, aby zarządzać tym kanałem głosowym.`,
+              messages.panelWelcome(newOwner.id) +
+              messages.panelInstructions,
             timestamp: false,
           });
 
-          const [buttons, buttons2] = createControlPanelButtons();
+          const [buttons, buttons2] = createControlPanelButtons(lang);
 
           await controlMessage.edit({
             content: `<@${newOwner.id}>`,
@@ -284,7 +291,7 @@ async function cleanupEmptyTempChannel(oldState: VoiceState, newState: VoiceStat
 
       try {
         await oldState.channel.send({
-          content: `👑 Poprzedni właściciel opuścił kanał. Własność przekazana użytkownikowi <@${newOwner.id}>`,
+          content: messages.previousOwnerLeft(newOwner.id),
         });
       } catch (error) {
         logger.debug(`Nie można wysłać wiadomości o przekazaniu własności: ${error}`);

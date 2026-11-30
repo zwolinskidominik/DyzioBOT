@@ -1,3 +1,6 @@
+import { getGuildLanguage } from '../../i18n/guildLanguage';
+import { tempChannelMessages } from '../../i18n/messages/tempChannels';
+import { DEFAULT_LANG, type Lang } from '../../i18n';
 import {
   Interaction,
   ButtonInteraction,
@@ -41,9 +44,10 @@ async function safeErrorReply(interaction: AnyVoiceInteraction, message: string)
 
 /** Validate guild context, temp channel existence & ownership. Returns data or null (after replying with error). */
 async function validateOwnership(interaction: ButtonInteraction): Promise<TempChannelData | null> {
+  const messages = tempChannelMessages[await getGuildLanguage(interaction.guildId)];
   if (!interaction.inGuild() || !interaction.channel || !interaction.guild) {
     await interaction.reply({
-      content: 'Ta interakcja może być użyta tylko na serwerze.',
+      content: messages.guildOnly,
       flags: MessageFlags.Ephemeral,
     });
     return null;
@@ -53,8 +57,8 @@ async function validateOwnership(interaction: ButtonInteraction): Promise<TempCh
 
   if (!result.ok) {
     const msg = result.code === 'NOT_FOUND'
-      ? '❌ To nie jest tymczasowy kanał głosowy.'
-      : '❌ Tylko właściciel kanału może zarządzać tym kanałem.';
+      ? messages.notTemporary
+      : messages.ownerOnly;
     await interaction.reply({ content: msg, flags: MessageFlags.Ephemeral });
     return null;
   }
@@ -100,13 +104,14 @@ function buildMemberSelect(
 }
 
 /** Build the standard voice control panel button rows. Shared with tempChannel.ts. */
-export function createControlPanelButtons(): [
+export function createControlPanelButtons(lang: Lang = DEFAULT_LANG): [
   ActionRowBuilder<ButtonBuilder>,
   ActionRowBuilder<ButtonBuilder>,
 ] {
+  const messages = tempChannelMessages[lang];
   const row1 = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder().setCustomId('voice_limit').setLabel('Limit').setEmoji('🔢').setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId('voice_name').setLabel('Nazwa').setEmoji('✏️').setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId('voice_limit').setLabel(messages.limitButton).setEmoji('🔢').setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId('voice_name').setLabel(messages.nameButton).setEmoji('✏️').setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId('voice_lock').setLabel('Lock').setEmoji('🔒').setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId('voice_kick').setLabel('Kick').setEmoji('⚡').setStyle(ButtonStyle.Danger),
   );
@@ -147,18 +152,19 @@ export default async function run(interaction: Interaction): Promise<void> {
 // ── Button handlers ────────────────────────────────────────────────
 
 async function handleLimitButton(interaction: ButtonInteraction): Promise<void> {
+  const messages = tempChannelMessages[await getGuildLanguage(interaction.guildId)];
   try {
     if (!await validateOwnership(interaction)) return;
 
     const modal = new ModalBuilder()
       .setCustomId(`voice_limit_modal_${interaction.channelId}`)
-      .setTitle('Zmiana limitu użytkowników');
+      .setTitle(messages.limitTitle);
 
     const limitInput = new TextInputBuilder()
       .setCustomId('limit_value')
-      .setLabel('Limit użytkowników (0 = brak limitu)')
+      .setLabel(messages.limitLabel)
       .setStyle(TextInputStyle.Short)
-      .setPlaceholder('Wprowadź liczbę od 0 do 99')
+      .setPlaceholder(messages.limitPlaceholder)
       .setRequired(true)
       .setMinLength(1)
       .setMaxLength(2);
@@ -167,23 +173,24 @@ async function handleLimitButton(interaction: ButtonInteraction): Promise<void> 
     await interaction.showModal(modal);
   } catch (error) {
     logger.error(`Błąd w voice_limit button: ${error}`);
-    await safeErrorReply(interaction, '❌ Wystąpił błąd podczas przetwarzania żądania.');
+    await safeErrorReply(interaction, messages.requestError);
   }
 }
 
 async function handleNameButton(interaction: ButtonInteraction): Promise<void> {
+  const messages = tempChannelMessages[await getGuildLanguage(interaction.guildId)];
   try {
     if (!await validateOwnership(interaction)) return;
 
     const modal = new ModalBuilder()
       .setCustomId(`voice_name_modal_${interaction.channelId}`)
-      .setTitle('Zmiana nazwy kanału');
+      .setTitle(messages.nameTitle);
 
     const nameInput = new TextInputBuilder()
       .setCustomId('name_value')
-      .setLabel('Nowa nazwa kanału')
+      .setLabel(messages.nameLabel)
       .setStyle(TextInputStyle.Short)
-      .setPlaceholder('Wprowadź nową nazwę kanału')
+      .setPlaceholder(messages.namePlaceholder)
       .setRequired(true)
       .setMinLength(1)
       .setMaxLength(100);
@@ -192,11 +199,12 @@ async function handleNameButton(interaction: ButtonInteraction): Promise<void> {
     await interaction.showModal(modal);
   } catch (error) {
     logger.error(`Błąd w voice_name button: ${error}`);
-    await safeErrorReply(interaction, '❌ Wystąpił błąd podczas przetwarzania żądania.');
+    await safeErrorReply(interaction, messages.requestError);
   }
 }
 
 async function handleLockButton(interaction: ButtonInteraction): Promise<void> {
+  const messages = tempChannelMessages[await getGuildLanguage(interaction.guildId)];
   try {
     const tempChannel = await validateOwnership(interaction);
     if (!tempChannel) return;
@@ -205,7 +213,7 @@ async function handleLockButton(interaction: ButtonInteraction): Promise<void> {
 
     const channel = await fetchVoiceChannel(interaction, tempChannel.channelId);
     if (!channel) {
-      await interaction.editReply({ content: '❌ Nie znaleziono kanału głosowego.' });
+      await interaction.editReply({ content: messages.voiceNotFound });
       return;
     }
 
@@ -215,81 +223,83 @@ async function handleLockButton(interaction: ButtonInteraction): Promise<void> {
 
     if (isLocked) {
       await unlockChannel(channel, guildId, interaction.user.id);
-      await interaction.editReply({ content: '🔓 Kanał głosowy został odblokowany. Wszyscy mogą dołączyć.' });
+      await interaction.editReply({ content: messages.unlocked });
     } else {
       await lockChannel(channel, guildId, interaction.user.id);
-      await interaction.editReply({ content: '🔒 Kanał głosowy został zablokowany. Tylko Ty możesz dołączyć.' });
+      await interaction.editReply({ content: messages.locked });
     }
   } catch (error) {
     logger.error(`Błąd w voice_lock button: ${error}`);
-    await safeErrorReply(interaction, '❌ Wystąpił błąd podczas zmiany blokady kanału.');
+    await safeErrorReply(interaction, messages.lockError);
   }
 }
 
 async function handleKickButton(interaction: ButtonInteraction): Promise<void> {
+  const messages = tempChannelMessages[await getGuildLanguage(interaction.guildId)];
   try {
     const tempChannel = await validateOwnership(interaction);
     if (!tempChannel) return;
 
     const channel = await fetchVoiceChannel(interaction, tempChannel.channelId);
     if (!channel) {
-      await interaction.reply({ content: '❌ Nie znaleziono kanału głosowego.', flags: MessageFlags.Ephemeral });
+      await interaction.reply({ content: messages.voiceNotFound, flags: MessageFlags.Ephemeral });
       return;
     }
 
     const members = getOtherMembers(channel, tempChannel.ownerId);
     if (members.length === 0) {
-      await interaction.reply({ content: '❌ Brak użytkowników do wyrzucenia.', flags: MessageFlags.Ephemeral });
+      await interaction.reply({ content: messages.noKickTargets, flags: MessageFlags.Ephemeral });
       return;
     }
 
     const embed = createBaseEmbed({
-      title: '🚪 Wyrzuć użytkownika',
-      description: 'Wybierz użytkownika, którego chcesz wyrzucić z kanału głosowego:',
+      title: messages.kickTitle,
+      description: messages.kickPrompt,
       timestamp: false,
     });
 
-    const row = buildMemberSelect(members, `voice_kick_select_${tempChannel.channelId}`, '🎯 Wybierz użytkownika...');
+    const row = buildMemberSelect(members, `voice_kick_select_${tempChannel.channelId}`, messages.kickPlaceholder);
     await interaction.reply({ embeds: [embed], components: [row], flags: MessageFlags.Ephemeral });
   } catch (error) {
     logger.error(`Błąd w voice_kick button: ${error}`);
-    await safeErrorReply(interaction, '❌ Wystąpił błąd podczas przetwarzania żądania.');
+    await safeErrorReply(interaction, messages.requestError);
   }
 }
 
 async function handleTransferButton(interaction: ButtonInteraction): Promise<void> {
+  const messages = tempChannelMessages[await getGuildLanguage(interaction.guildId)];
   try {
     const tempChannel = await validateOwnership(interaction);
     if (!tempChannel) return;
 
     const channel = await fetchVoiceChannel(interaction, tempChannel.channelId);
     if (!channel) {
-      await interaction.reply({ content: '❌ Nie znaleziono kanału głosowego.', flags: MessageFlags.Ephemeral });
+      await interaction.reply({ content: messages.voiceNotFound, flags: MessageFlags.Ephemeral });
       return;
     }
 
     const members = getOtherMembers(channel, tempChannel.ownerId);
     if (members.length === 0) {
       await interaction.reply({
-        content: '❌ Brak użytkowników, którym można przekazać własność.',
+        content: messages.noTransferTargets,
         flags: MessageFlags.Ephemeral,
       });
       return;
     }
 
     const embed = createBaseEmbed({
-      title: '👑 Przekaż Własność',
+      title: messages.transferTitle,
       description:
-        '⚠️ **Uwaga!** Po przekazaniu własności stracisz kontrolę nad tym kanałem.\n\n' +
-        'Wybierz użytkownika, któremu chcesz przekazać własność kanału:',
+        messages.transferWarning +
+        messages.transferPrompt,
       timestamp: false,
     });
 
-    const row = buildMemberSelect(members, `voice_transfer_select_${tempChannel.channelId}`, '👤 Wybierz nowego właściciela...');
+    const row = buildMemberSelect(members, `voice_transfer_select_${tempChannel.channelId}`, messages.transferPlaceholder);
     await interaction.reply({ embeds: [embed], components: [row], flags: MessageFlags.Ephemeral });
   } catch (error) {
     logger.error(`Błąd w voice_transfer button: ${error}`);
-    await safeErrorReply(interaction, '❌ Wystąpił błąd podczas przetwarzania żądania.');
+    await safeErrorReply(interaction, messages.requestError);
   }
 }
 
@@ -341,12 +351,13 @@ async function unlockChannel(channel: VoiceChannel, guildId: string, ownerId: st
 // ── Modal handlers ─────────────────────────────────────────────────
 
 async function handleLimitModal(interaction: ModalSubmitInteraction): Promise<void> {
+  const messages = tempChannelMessages[await getGuildLanguage(interaction.guildId)];
   try {
     const limitValue = interaction.fields.getTextInputValue('limit_value');
     const limit = parseInt(limitValue, 10);
 
     if (isNaN(limit) || limit < 0 || limit > 99) {
-      await interaction.reply({ content: '❌ Limit musi być liczbą od 0 do 99.', flags: MessageFlags.Ephemeral });
+      await interaction.reply({ content: messages.invalidLimit, flags: MessageFlags.Ephemeral });
       return;
     }
 
@@ -354,66 +365,70 @@ async function handleLimitModal(interaction: ModalSubmitInteraction): Promise<vo
 
     const channel = await fetchVoiceChannel(interaction, interaction.customId.split('_')[3]);
     if (!channel) {
-      await interaction.editReply({ content: '❌ Nie znaleziono kanału głosowego.' });
+      await interaction.editReply({ content: messages.voiceNotFound });
       return;
     }
 
     await channel.setUserLimit(limit);
     await interaction.editReply({
-      content: `✅ Limit użytkowników został zmieniony na: ${limit === 0 ? 'brak limitu' : limit}`,
+      content: messages.limitChanged(String(limit === 0 ? messages.unlimited : limit)),
     });
   } catch (error) {
     logger.error(`Błąd w voice_limit modal: ${error}`);
-    await safeErrorReply(interaction, '❌ Wystąpił błąd podczas zmiany limitu.');
+    await safeErrorReply(interaction, messages.limitError);
   }
 }
 
 async function handleNameModal(interaction: ModalSubmitInteraction): Promise<void> {
+  const messages = tempChannelMessages[await getGuildLanguage(interaction.guildId)];
   try {
     const newName = interaction.fields.getTextInputValue('name_value');
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
     const channel = await fetchVoiceChannel(interaction, interaction.customId.split('_')[3]);
     if (!channel) {
-      await interaction.editReply({ content: '❌ Nie znaleziono kanału głosowego.' });
+      await interaction.editReply({ content: messages.voiceNotFound });
       return;
     }
 
     await safeSetChannelName(channel, newName);
-    await interaction.editReply({ content: `✅ Nazwa kanału została zmieniona na: **${newName}**` });
+    await interaction.editReply({ content: messages.nameChanged(newName) });
   } catch (error) {
     logger.error(`Błąd w voice_name modal: ${error}`);
-    await safeErrorReply(interaction, '❌ Wystąpił błąd podczas zmiany nazwy.');
+    await safeErrorReply(interaction, messages.nameError);
   }
 }
 
 // ── Select menu handlers ───────────────────────────────────────────
 
 async function handleKickSelectMenu(interaction: StringSelectMenuInteraction): Promise<void> {
+  const messages = tempChannelMessages[await getGuildLanguage(interaction.guildId)];
   try {
     const userId = interaction.values[0];
     const channel = await fetchVoiceChannel(interaction, interaction.customId.split('_')[3]);
 
     if (!channel) {
-      await interaction.update({ content: '❌ Nie znaleziono kanału głosowego.', components: [] });
+      await interaction.update({ content: messages.voiceNotFound, components: [] });
       return;
     }
 
     const member = channel.members.get(userId);
     if (!member) {
-      await interaction.update({ content: '❌ Użytkownik nie jest już na kanale.', components: [] });
+      await interaction.update({ content: messages.userLeft, components: [] });
       return;
     }
 
     await member.voice.disconnect();
-    await interaction.update({ content: `✅ Wyrzucono ${member.user.tag} z kanału.`, components: [] });
+    await interaction.update({ content: messages.userDisconnected(String(member.user.tag)), components: [] });
   } catch (error) {
     logger.error(`Błąd w voice_kick select menu: ${error}`);
-    await interaction.update({ content: '❌ Wystąpił błąd podczas wyrzucania użytkownika.', components: [] });
+    await interaction.update({ content: messages.kickError, components: [] });
   }
 }
 
 async function handleTransferSelectMenu(interaction: StringSelectMenuInteraction): Promise<void> {
+  const lang = await getGuildLanguage(interaction.guildId);
+  const messages = tempChannelMessages[lang];
   try {
     const newOwnerId = interaction.values[0];
     const channelId = interaction.customId.split('_')[3];
@@ -421,25 +436,25 @@ async function handleTransferSelectMenu(interaction: StringSelectMenuInteraction
     const tcResult = await getTempChannel(channelId);
     const tempChannelData = tcResult.ok ? tcResult.data : null;
     if (!tempChannelData) {
-      await interaction.update({ content: '❌ Nie znaleziono kanału tymczasowego.', components: [] });
+      await interaction.update({ content: messages.channelNotFound, components: [] });
       return;
     }
 
     const channel = await fetchVoiceChannel(interaction, channelId);
     if (!channel) {
-      await interaction.update({ content: '❌ Nie znaleziono kanału głosowego.', components: [] });
+      await interaction.update({ content: messages.voiceNotFound, components: [] });
       return;
     }
 
     const newOwner = channel.members.get(newOwnerId);
     if (!newOwner) {
-      await interaction.update({ content: '❌ Nowy właściciel nie jest już na kanale.', components: [] });
+      await interaction.update({ content: messages.ownerLeft, components: [] });
       return;
     }
 
     const transferResult = await serviceTransferOwnership(channelId, newOwnerId);
     if (!transferResult.ok) {
-      await interaction.update({ content: '❌ Wystąpił błąd podczas przekazywania własności.', components: [] });
+      await interaction.update({ content: messages.transferError, components: [] });
       return;
     }
     const { oldOwnerId } = transferResult.data;
@@ -459,23 +474,23 @@ async function handleTransferSelectMenu(interaction: StringSelectMenuInteraction
       try {
         const controlMessage = await channel.messages.fetch(tempChannelData.controlMessageId);
         const embed = createBaseEmbed({
-          title: '🎛️ Panel Zarządzania Kanałem',
+          title: messages.panelTitle,
           description:
-            `<@${newOwnerId}> - Witaj w swoim tymczasowym kanale!\n\n` +
-            'Użyj przycisków poniżej, aby zarządzać tym kanałem głosowym.',
+            messages.panelWelcome(newOwnerId) +
+            messages.panelInstructions,
           timestamp: false,
         });
-        const [buttons, buttons2] = createControlPanelButtons();
+        const [buttons, buttons2] = createControlPanelButtons(lang);
         await controlMessage.edit({ content: `<@${newOwnerId}>`, embeds: [embed], components: [buttons, buttons2] });
       } catch (err) {
         logger.error(`Błąd podczas aktualizacji panelu kontrolnego: ${err}`);
       }
     }
 
-    await interaction.update({ content: `✅ Własność kanału została przekazana ${newOwner.user.tag}`, components: [] });
-    await channel.send({ content: `👑 <@${oldOwnerId}> przekazał własność kanału użytkownikowi <@${newOwnerId}>` });
+    await interaction.update({ content: messages.ownerChanged(String(newOwner.user.tag)), components: [] });
+    await channel.send({ content: messages.ownershipNotice(oldOwnerId, newOwnerId) });
   } catch (error) {
     logger.error(`Błąd w voice_transfer select menu: ${error}`);
-    await interaction.update({ content: '❌ Wystąpił błąd podczas przekazywania własności.', components: [] });
+    await interaction.update({ content: messages.transferError, components: [] });
   }
 }

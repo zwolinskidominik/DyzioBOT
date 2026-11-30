@@ -14,6 +14,7 @@ import { fetchGuildData } from "@/lib/cache";
 import { fetchWithAuth } from "@/lib/fetchWithAuth";
 import { cn } from "@/lib/utils";
 import { TempChannelLivePreview, type TempChannelType } from "@/components/temp-channels/TempChannelLivePreview";
+import { fetchGuildBotLanguage } from "@/lib/guildBotLanguage";
 import { TempChannelListItem } from "@/components/temp-channels/TempChannelListItem";
 import { useMessages } from "@/i18n/LanguageProvider";
 import { tempChannelsMessages } from "@/i18n/messages/tempChannels";
@@ -57,6 +58,7 @@ export default function TempChannelsPage() {
 
   const [selectedChannelId, setSelectedChannelId] = useState("");
   const [selectedType, setSelectedType] = useState<TempChannelType>("panel");
+  const [botLanguage, setBotLanguage] = useState<'pl' | 'en'>('pl');
   const [adding, setAdding] = useState(false);
   const [savingChannelId, setSavingChannelId] = useState<string | null>(null);
 
@@ -65,10 +67,12 @@ export default function TempChannelsPage() {
       try {
         setLoading(true);
 
-        const [channelsData, configRes] = await Promise.all([
+        const [channelsData, configRes, language] = await Promise.all([
           fetchGuildData<Channel[]>(guildId, "channels", `/api/discord/guild/${guildId}/channels`),
           fetchWithAuth(`/api/guild/${guildId}/temp-channels/config`),
+          fetchGuildBotLanguage(guildId),
         ]);
+        setBotLanguage(language);
 
         setChannels(channelsData.filter((ch) => ch.type === 2));
 
@@ -318,7 +322,7 @@ export default function TempChannelsPage() {
                   <span className="h-2 w-2 rounded-full bg-emerald-500" />
                   {m.livePreview}
                 </div>
-                <TempChannelLivePreview type={selectedType} />
+                <TempChannelLivePreview type={selectedType} botLanguage={botLanguage} />
               </div>
             </div>
 

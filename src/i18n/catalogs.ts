@@ -9,6 +9,7 @@ import { greetingMessages } from './messages/greetings';
 import { levelMessages } from './messages/levels';
 import { suggestionMessages } from './messages/suggestions';
 import { inviteTrackerMessages } from './messages/inviteTracker';
+import { tempChannelMessages } from './messages/tempChannels';
 import { ticketMessages } from './messages/tickets';
 import { giveawayMessages } from './messages/giveaway';
 import { antiSpamMessages } from './messages/antiSpam';
@@ -29,6 +30,7 @@ export const ALL_CATALOGS: Record<string, Messages<unknown>> = {
   levels: levelMessages,
   suggestions: suggestionMessages,
   inviteTracker: inviteTrackerMessages,
+  tempChannels: tempChannelMessages,
   tickets: ticketMessages,
   giveaway: giveawayMessages,
 };
