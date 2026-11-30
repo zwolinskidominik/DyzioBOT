@@ -3,7 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth.config';
 import { requireGuildAccess } from '@/lib/requireGuildAccess';
 import mongoose from 'mongoose';
-import { validateTwitchUser } from '@/lib/twitchApi';
+import { fetchTwitchUsers, MAX_TWITCH_USER_LOGINS, validateTwitchUser } from '@/lib/twitchApi';
 import { getApiMessages } from '@/i18n/apiServer';
 import { z } from 'zod';
 import { parseJsonBody, snowflake } from '@/lib/apiValidation';
@@ -14,15 +14,12 @@ const twitchStreamerSchema = new mongoose.Schema({
   userId: { type: String, required: true },
   isLive: { type: Boolean, default: false },
   active: { type: Boolean, default: true },
-  // Cache z ostatniego sprawdzenia bota (co ok. 1 minutę) — dashboard czyta tylko z Mongo,
-  // bez własnych zapytań do Twitch API.
+  // Dane transmisji z ostatniego sprawdzenia bota.
   title: { type: String },
   game: { type: String },
   viewerCount: { type: Number },
   liveSince: { type: Date },
   thumbnailUrl: { type: String },
-  // URL avatara streamera z Twitcha (profile_image_url) — pobierany przy walidacji kanału,
-  // bez żadnych dodatkowych zapytań do API.
   avatarUrl: { type: String },
 }, {
   collection: 'twitchstreamers'
@@ -57,6 +54,31 @@ export async function GET(
 
     await connectDB();
     const streamers = await TwitchStreamer.find({ guildId, active: true }).lean();
+    const withoutAvatars = streamers.filter((streamer) =>
+      !streamer.avatarUrl && /^[a-z0-9_]{1,25}$/.test(streamer.twitchChannel),
+    );
+    if (withoutAvatars.length > 0) {
+      try {
+        const logins = withoutAvatars.slice(0, MAX_TWITCH_USER_LOGINS).map((streamer) => streamer.twitchChannel);
+        const users = await fetchTwitchUsers(logins);
+        const avatars = new Map(users.map((user) => [user.login, user.profile_image_url]));
+        const updates = withoutAvatars.flatMap((streamer) => {
+          const avatarUrl = avatars.get(streamer.twitchChannel);
+          if (!avatarUrl) return [];
+          const filter = {
+            guildId,
+            _id: streamer._id,
+            twitchChannel: streamer.twitchChannel,
+            avatarUrl: streamer.avatarUrl ?? null,
+          };
+          streamer.avatarUrl = avatarUrl;
+          return [{ updateOne: { filter, update: { $set: { avatarUrl } } } }];
+        });
+        if (updates.length > 0) await TwitchStreamer.bulkWrite(updates);
+      } catch (error) {
+        console.error('Unable to backfill Twitch avatars:', error);
+      }
+    }
 
     return NextResponse.json(streamers);
   } catch (error) {

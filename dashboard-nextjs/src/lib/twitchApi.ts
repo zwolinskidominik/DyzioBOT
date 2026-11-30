@@ -12,22 +12,19 @@
 
 const TWITCH_TOKEN_URL = 'https://id.twitch.tv/oauth2/token';
 const TWITCH_HELIX_URL = 'https://api.twitch.tv/helix';
+export const MAX_TWITCH_USER_LOGINS = 100;
+const REQUEST_TIMEOUT_MS = 4000;
 
 let _appToken: string | null = null;
 let _tokenExpiresAt = 0;
 
 /** Obtain or refresh an app access token via Client Credentials. */
-async function getAppToken(): Promise<string> {
+async function getAppToken(clientId: string, clientSecret: string): Promise<string> {
   if (_appToken && Date.now() < _tokenExpiresAt) return _appToken;
-
-  const clientId = process.env.TWITCH_CLIENT_ID;
-  const clientSecret = process.env.TWITCH_CLIENT_SECRET;
-  if (!clientId || !clientSecret) {
-    throw new Error('Brak TWITCH_CLIENT_ID lub TWITCH_CLIENT_SECRET w zmiennych środowiskowych.');
-  }
 
   const res = await fetch(TWITCH_TOKEN_URL, {
     method: 'POST',
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       client_id: clientId,
@@ -62,13 +59,29 @@ export interface TwitchUserInfo {
 export async function validateTwitchUser(
   login: string,
 ): Promise<TwitchUserInfo | null> {
-  const clientId = process.env.TWITCH_CLIENT_ID;
-  if (!clientId) throw new Error('Twitch client ID is missing');
+  const [user] = await fetchTwitchUsers([login]);
+  return user ?? null;
+}
 
-  const url = `${TWITCH_HELIX_URL}/users?login=${encodeURIComponent(login.toLowerCase().trim())}`;
+export async function fetchTwitchUsers(logins: readonly string[]): Promise<TwitchUserInfo[]> {
+  const { TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET } = process.env;
+  const useDashboardCredentials = Boolean(TWITCH_CLIENT_ID && TWITCH_CLIENT_SECRET);
+  const clientId = useDashboardCredentials ? TWITCH_CLIENT_ID : process.env.TWITCH_BOT_CLIENT_ID;
+  const clientSecret = useDashboardCredentials ? TWITCH_CLIENT_SECRET : process.env.TWITCH_BOT_CLIENT_SECRET;
+  if (!clientId) throw new Error('Twitch client ID is missing');
+  if (!clientSecret) throw new Error('Twitch client secret is missing');
+
+  const query = new URLSearchParams();
+  for (const login of new Set(logins.map((value) => value.toLowerCase().trim()))) {
+    if (login) query.append('login', login);
+  }
+  if (query.size === 0) return [];
+  if (query.size > MAX_TWITCH_USER_LOGINS) throw new Error('Too many Twitch logins in one request');
+  const url = `${TWITCH_HELIX_URL}/users?${query}`;
   const fetchUser = async () => {
-    const token = await getAppToken();
+    const token = await getAppToken(clientId, clientSecret);
     return fetch(url, {
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       headers: {
         Authorization: `Bearer ${token}`,
         'Client-Id': clientId,
@@ -95,9 +108,8 @@ export async function validateTwitchUser(
   if (!response.ok) throw new Error(`Twitch API error: ${response.status}`);
 
   const body = await response.json() as { data?: TwitchUserInfo[] };
-  if (!Array.isArray(body?.data)) throw new Error('Invalid Twitch user response');
-  if (body.data.length === 0) return null;
-  const user = body.data[0];
-  if (!user?.id) throw new Error('Invalid Twitch user response');
-  return user;
+  if (!Array.isArray(body?.data) || body.data.some((user) => !user?.id || !user.login)) {
+    throw new Error('Invalid Twitch user response');
+  }
+  return body.data;
 }
