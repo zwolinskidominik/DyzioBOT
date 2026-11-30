@@ -1,3 +1,5 @@
+import { wrappedMessages, wrappedUnit } from '../../i18n/messages/wrapped';
+import { getGuildLanguage } from '../../i18n/guildLanguage';
 import { Client, TextChannel, AttachmentBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import cron from 'node-cron';
 import logger from '../../utils/logger';
@@ -52,29 +54,26 @@ export default function run(client: Client): void {
           // Snapshot current levels before generating wrapped (for yearly growth)
           await takeLevelSnapshots(guild.id, new Date().getFullYear());
 
+          const lang = await getGuildLanguage(guild.id);
+          const messages = wrappedMessages[lang];
           const data = await collectWrappedData(guild);
-          const imageBuffer = await renderWrappedCanvas(data, resolveWrappedTheme(wrappedConfig.colorTheme));
+          const imageBuffer = await renderWrappedCanvas(data, resolveWrappedTheme(wrappedConfig.colorTheme), lang);
 
           const attachment = new AttachmentBuilder(imageBuffer, {
             name: 'server-wrapped.png',
           });
 
-          const ageText =
-            data.ageYears === 1
-              ? '1 rok'
-              : data.ageYears < 5
-                ? `${data.ageYears} lata`
-                : `${data.ageYears} lat`;
+          const ageText = String(data.ageYears) + ' ' + wrappedUnit(lang, 'years', data.ageYears);
 
           const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
             new ButtonBuilder()
               .setCustomId('wrapped:personal')
-              .setLabel('🎁 TWOJE WRAPPED!')
+              .setLabel(messages.personalButton)
               .setStyle(ButtonStyle.Primary),
           );
 
           await channel.send({
-            content: `# 🎂 Wszystkiego najlepszego, **${guild.name}**!\nDzisiaj mija **${ageText}** od założenia serwera! Oto podsumowanie naszej wspólnej przygody:`,
+            content: messages.anniversary(guild.name, ageText),
             files: [attachment],
             components: [row],
             // Nazwa serwera może zawierać np. "@everyone" - nie pingujemy nikogo.
