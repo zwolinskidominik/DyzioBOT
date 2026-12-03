@@ -1,4 +1,4 @@
-# Stan projektu (stan na 2026-11-29)
+# Stan projektu (stan na 2026-11-30)
 
 Deezy (DeezyBOT) - publiczny bot Discord + panel deezy.cc. Właściciel: Dominik (konto Discord „Chickenen”).
 Repo: `zwolinskidominik/DyzioBOT` (publiczne, AGPL-3.0). Lokalnie: `C:\Dyzio\Deezy` (Windows).
@@ -25,7 +25,8 @@ Repo: `zwolinskidominik/DyzioBOT` (publiczne, AGPL-3.0). Lokalnie: `C:\Dyzio\Dee
 - Język odpowiedzi = ustawienie serwera w dashboardzie (`GuildSettings.language`), odczyt `getGuildLanguage()` (`src/i18n/guildLanguage.ts`).
 - Etap 0 (fundament) i etap 1 (wspólne komunikaty, angielskie nazwy komend i opcji, opisy z tłumaczeniem PL, przełącznik EN w dashboardzie) - **na produkcji**.
 - Gry z polską treścią (`/wordle`, `/hangman`, `/fact`, `/8ball` + topki) na serwerach EN zablokowane opcją `languages: ['pl']`.
-- Etap 2 (moduły admina) - do zrobienia, patrz `ROADMAP.md`.
+- Etap 2 (moduły admina) - **na produkcji**. Moderacja, Anti-Spam, logi, tickety, powitania, poziomy, giveaway, sugestie, urodziny, invite tracker, kanały tymczasowe, statystyki miesięczne i Server Wrapped korzystają z języka bota. Podglądy logów, ticketów, poziomów, sugestii, zaproszeń i kanałów tymczasowych w panelu używają tego samego ustawienia.
+- Role za reakcje: podgląd i wiadomość na Discordzie korzystają z języka bota przy tworzeniu, edycji i ponownej wysyłce. Własne tytuły oraz opisy są wyświetlane bez tłumaczenia.
 
 ## Serwery szczególne
 
