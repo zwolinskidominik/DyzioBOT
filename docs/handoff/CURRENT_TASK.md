@@ -22,6 +22,13 @@ Angielska wersja - etap 2 jest na produkcji. Następny krok dla tego etapu: spra
 
 ## Dziennik przekazań
 
+### 2026-12-04 - Claude Cowork (synchronizacja + lista serwerów bota)
+- Zrobione: lokalny `C:\Dyzio\Deezy` wyrównany do `origin/main` (`6e144c9`). 128 z 132 lokalnych zmian było identycznych z GitHubem; 4 nowsze pliki dokumentacji (handoff + changelog) zapisane jako osobny commit. Kopia stanu sprzed wyrównania: gałąź lokalna `backup/pre-sync-2026-12-04`.
+- Zrobione: moduł „Serwery bota” (dashboard → SYSTEM, tylko właściciel) + zapis listy serwerów przez bota do `bot_guilds` z pamięci gateway (start, guildCreate, guildDelete, co godzinę `:07`), zero zapytań REST do Discorda. API: `GET /api/owner/bot-guilds`.
+- Sprawdzone: typecheck bota i dashboardu, nowe testy (`botGuildService`, `bot-guilds` API), cały vitest dashboardu (204).
+- Uwaga dla publikacji oczyszczonej historii: na `main` doszły 2 commity ponad `6e144c9` - przy przepisywaniu historii trzeba je uwzględnić (treść plików z bundla dalej się zgadza dla pozostałych ścieżek).
+- Następny krok: po wdrożeniu otworzyć deezy.cc → SYSTEM → Serwery bota i sprawdzić listę.
+
 ### 2026-12-01 - Codex (przepisanie historii)
 - Przygotowano bundle z 13 publicznymi gałęziami i 374 commitami. Z osiągalnej historii usunięto 34 obiekty plików roboczych z trzech katalogów. Drzewo plików na `main` jest identyczne.
 - Bundle i mapa referencji są w `node_modules/.cache/deezy-history-6e144c9-complete/`. Git zweryfikował integralność i kompletność pakietu.

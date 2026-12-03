@@ -56,6 +56,9 @@ export const CRON = {
   /** Every 20 seconds (6-field) - write bot ping/online heartbeat for dashboard */
   BOT_STATUS_HEARTBEAT: '*/20 * * * * *',
 
+  /** Every hour at :07 - refresh the bot server list (member counts) for the owner dashboard */
+  BOT_GUILDS_SYNC: '7 * * * *',
+
   /** Daily at 04:00 - detect guilds the bot left and purge data past the retention period */
   GUILD_DATA_RETENTION: '0 4 * * *',
 

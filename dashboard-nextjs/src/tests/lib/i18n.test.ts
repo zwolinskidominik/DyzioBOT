@@ -24,6 +24,7 @@ import { tempChannelsMessages } from "@/i18n/messages/tempChannels";
 import { ticketsMessages } from "@/i18n/messages/tickets";
 import { wordleMessages } from "@/i18n/messages/wordle";
 import { fortunesMessages } from "@/i18n/messages/fortunes";
+import { botServersMessages } from "@/i18n/messages/botServers";
 
 const DICTIONARIES = {
   antiSpamMessages,
@@ -50,6 +51,7 @@ const DICTIONARIES = {
   ticketsMessages,
   wordleMessages,
   fortunesMessages,
+  botServersMessages,
 };
 
 /** Spłaszczone klucze słownika z typem wartości ("string", "function" albo "array"). */

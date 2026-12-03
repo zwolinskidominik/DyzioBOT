@@ -28,6 +28,10 @@ Repo: `zwolinskidominik/DyzioBOT` (publiczne, AGPL-3.0). Lokalnie: `C:\Dyzio\Dee
 - Etap 2 (moduły admina) - **na produkcji**. Moderacja, Anti-Spam, logi, tickety, powitania, poziomy, giveaway, sugestie, urodziny, invite tracker, kanały tymczasowe, statystyki miesięczne i Server Wrapped korzystają z języka bota. Podglądy logów, ticketów, poziomów, sugestii, zaproszeń i kanałów tymczasowych w panelu używają tego samego ustawienia.
 - Role za reakcje: podgląd i wiadomość na Discordzie korzystają z języka bota przy tworzeniu, edycji i ponownej wysyłce. Własne tytuły oraz opisy są wyświetlane bez tłumaczenia.
 
+## Narzędzia właściciela
+
+- Dashboard → SYSTEM → **Serwery bota** (tylko właściciel): lista wszystkich serwerów z kolekcji `bot_guilds`, którą bot zapisuje z pamięci gateway (bez zapytań REST).
+
 ## Serwery szczególne
 
 - **Deezy • Support** - serwer wsparcia (ID i kanały w `CLAUDE.md`). Treści PL nad EN, publikuje bot (`/say`, ma opcję obrazka).
