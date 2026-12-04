@@ -25,8 +25,9 @@ Angielska wersja - etap 2 jest na produkcji. Następny krok dla tego etapu: spra
 ### 2026-12-04 - Claude Cowork (Deezy HQ)
 - Zrobione: panel właściciela `deezy.cc/admin` z sekcjami Przegląd, Serwery, Skrzynka, Ogłoszenia, Zdrowie, Narzędzia (bez premium). Bot: `/feedback`, czarna lista i przerwa techniczna w `CommandHandler`, licznik użycia komend, zbieranie błędów do `bot_errors`, `startedAt` i stan kopii w `botstatus`, wyjście z serwera z czarnej listy przy `guildCreate`. Panel: widżet „Pomoc”, baner przerwy, API `/api/owner/*`, `/api/feedback`, `/api/maintenance`.
 - Sprawdzone w sandboksie: typecheck bota (src + tests) i panelu, nowe testy bota (botControlService, errorCollector, feedbackService, `/feedback`, CommandHandler + HQ) i cały vitest panelu (217).
-- Niesprawdzone: działanie na produkcji (po wdrożeniu), DM z odpowiedzią (wymaga wspólnego serwera z botem i otwartych DM), wygląd stron w przeglądarce.
-- Następny krok: po wdrożeniu (bot sam rejestruje komendy przy starcie) sprawdzić `/feedback` na Discordzie, przejść po sekcjach HQ na żywo i wysłać testowe zgłoszenie z widżetu.
+- Sprawdzone na produkcji (`7016a50`, CI zielone): Przegląd, Zdrowie, Narzędzia i widżet „Pomoc” renderują się z prawdziwymi danymi. Poprawka: status Redisa w „Zdrowiu” liczony prawdziwym PING (klient łączy się leniwie).
+- Niesprawdzone: `/feedback` na Discordzie, wysłanie zgłoszenia z widżetu i odpowiedź DM (celowo bez testowego wpisu na #staff-chat), wysyłka ogłoszenia, czarna lista i przerwa w praktyce.
+- Następny krok: Dominik wysyła jedno testowe zgłoszenie (widżet albo `/feedback`), odpowiada z Deezy HQ → Skrzynka i sprawdza DM.
 
 ### 2026-12-04 - Claude Cowork (synchronizacja + lista serwerów bota)
 - Zrobione: lokalny `C:\Dyzio\Deezy` wyrównany do `origin/main` (`6e144c9`). 128 z 132 lokalnych zmian było identycznych z GitHubem; 4 nowsze pliki dokumentacji (handoff + changelog) zapisane jako osobny commit. Kopia stanu sprzed wyrównania: gałąź lokalna `backup/pre-sync-2026-12-04`.

@@ -11,6 +11,16 @@ import redis from "@/lib/redis";
 
 export const dynamic = "force-dynamic";
 
+/** Prawdziwy PING - klient Redisa łączy się leniwie, więc sam `status` bywa „wait” mimo działającej usługi. */
+async function redisOk(): Promise<boolean> {
+  try {
+    if (redis.status === "wait") await redis.connect();
+    return (await redis.ping()) === "PONG";
+  } catch {
+    return false;
+  }
+}
+
 /** Zdrowie systemu: zgrupowane błędy bota, kopie zapasowe, usługi, wdrożenia. */
 export async function GET() {
   try {
@@ -19,11 +29,12 @@ export async function GET() {
     if (ownerError) return ownerError;
 
     await dbConnect();
-    const [errors, status, deploys, services] = await Promise.all([
+    const [errors, status, deploys, services, redisUp] = await Promise.all([
       BotErrorGroup.find({}).sort({ lastAt: -1 }).limit(50).lean<ErrorGroupDoc[]>(),
       BotStatus.findOne({ key: "main" }).lean<BotStatusDoc>(),
       getDeployRuns(),
       getHealth(),
+      redisOk(),
     ]);
     const updatedAt = status?.updatedAt ? new Date(status.updatedAt) : null;
 
@@ -43,7 +54,7 @@ export async function GET() {
         startedAt: status?.startedAt ?? null,
         updatedAt,
       },
-      services: { ...services.components, redis: redis.status === "ready" ? "ok" : "down" },
+      services: { ...services.components, redis: redisUp ? "ok" : "down" },
       deploys,
     });
   } catch (error) {
