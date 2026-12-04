@@ -24,3 +24,8 @@ Ostatni wysłany wpis: 22.11.2026 (zmiany z 31.10 i 21.11).
 - Podgląd i wiadomości paneli ról za reakcje używają ustawionego języka bota. Własne tytuły i opisy zachowują wpisaną treść. / Reaction role previews and messages use the server's bot language. Custom titles and descriptions keep their original wording.
 - Podgląd Giveaway korzysta z języka bota. Brak możliwości sprawdzenia kanału Twitch przestał blokować jego dodanie jako nieistniejącego. / The Giveaway preview follows the bot language. If Twitch validation is unavailable, you can still add the channel.
 - Panel uzupełnia brakujące avatary zapisanych kanałów Twitch, również offline. / The dashboard fills in missing profile pictures for saved Twitch channels, including offline channels.
+
+## Czeka na wdrożenie (Deezy HQ, 04.12.2026)
+
+- Nowa komenda `/feedback`: zgłoś błąd, propozycję, pytanie, nadużycie albo sprawę danych osobowych prosto do zespołu Deezy. Odpowiedź przychodzi w prywatnej wiadomości od bota. / New `/feedback` command: report a bug, suggestion, question, abuse or a personal data request straight to the Deezy team. The reply comes as a direct message from the bot.
+- Panel deezy.cc: przycisk „Pomoc” w prawym dolnym rogu (po zalogowaniu). Możesz napisać do zespołu i zobaczyć odpowiedzi w jednym miejscu. / deezy.cc dashboard: a "Help" button in the bottom-right corner (when logged in) to message the team and see replies in one place.

@@ -15,6 +15,7 @@ import { giveawayMessages } from './messages/giveaway';
 import { monthlyStatsMessages } from './messages/monthlyStats';
 import { wrappedMessages } from './messages/wrapped';
 import { antiSpamMessages } from './messages/antiSpam';
+import { feedbackMessages } from './messages/feedback';
 
 /**
  * Wszystkie słowniki bota - test sprawdza na nich, czy angielska wersja ma te same klucze co polska
@@ -37,4 +38,5 @@ export const ALL_CATALOGS: Record<string, Messages<unknown>> = {
   giveaway: giveawayMessages,
   monthlyStats: monthlyStatsMessages,
   wrapped: wrappedMessages,
+  feedback: feedbackMessages,
 };

@@ -20,6 +20,7 @@ import { join } from 'path';
 import logger from '../utils/logger';
 import { commonMessages } from '../i18n/messages/common';
 import { getGuildLanguage } from '../i18n/guildLanguage';
+import { getControlState, isBlocked, recordCommandUsage } from '../services/botControlService';
 import { OWNER_IDS } from '../config/constants/owner';
 
 type CommandInteraction =
@@ -248,6 +249,21 @@ export class CommandHandler {
     // Teksty odmów w języku serwera (dashboard); język czytany tylko wtedy, gdy trzeba odmówić.
     const text = async () => commonMessages[await getGuildLanguage(interaction.guildId)];
 
+    // Deezy HQ: czarna lista i przerwa techniczna (właściciel bota zawsze przechodzi, żeby móc testować).
+    const isOwner = OWNER_IDS.includes(interaction.user.id as (typeof OWNER_IDS)[number]);
+    if (!isOwner) {
+      const control = await getControlState();
+      if (isBlocked(control, interaction.user.id, interaction.guildId)) {
+        await this.respond(interaction, { content: (await text()).blocked, flags: MessageFlags.Ephemeral });
+        return;
+      }
+      if (control.maintenance.enabled) {
+        const message = control.maintenance.message.trim() || (await text()).maintenance;
+        await this.respond(interaction, { content: `🛠️ ${message}`, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+        return;
+      }
+    }
+
     for (const validate of this.validations) {
       const errorMessage = await validate(interaction, command);
       if (errorMessage) {
@@ -324,6 +340,7 @@ export class CommandHandler {
         interaction: interaction as ChatInputCommandInteraction,
         client: this.client,
       });
+      recordCommandUsage(interaction.commandName);
     } catch (error) {
       logger.error(`❌ Błąd podczas wykonywania komendy "${interaction.commandName}": ${error}`);
       

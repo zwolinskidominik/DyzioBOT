@@ -10,6 +10,7 @@ import { env } from './config';
 import mongoose from 'mongoose';
 import 'reflect-metadata';
 import { setLogger as setCronLogger } from 'node-cron';
+import { ErrorCollectorTransport } from './utils/errorCollector';
 
 // node-cron 4 domyślnie pisze na konsolę (np. o pominiętych wykonaniach) - kierujemy to do Winstona.
 setCronLogger({
@@ -54,6 +55,8 @@ mongoose
   .connect(MONGODB_URI)
   .then(() => {
     logger.info('Połączono z bazą.');
+    // Błędy do sekcji „Zdrowie” w Deezy HQ (zbiorczo, raz na minutę).
+    logger.add(new ErrorCollectorTransport());
 
     client
       .login(TOKEN)

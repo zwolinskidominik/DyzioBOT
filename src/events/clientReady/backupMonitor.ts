@@ -11,6 +11,7 @@ import {
 } from '../../services/backupMonitorService';
 import { createBaseEmbed } from '../../utils/embedHelpers';
 import logger from '../../utils/logger';
+import { BotStatusModel } from '../../models/BotStatus';
 
 /**
  * Co godzinę sprawdza kopie zapasowe MongoDB i pisze do właściciela w prywatnej wiadomości,
@@ -35,6 +36,21 @@ export async function checkBackups(client: Client, userId: string, statusDir: st
   }
 
   const problems: BackupProblem[] = evaluateBackupHealth(status.data, now);
+  // Stan dla sekcji „Zdrowie” w Deezy HQ (niezależnie od wysyłki DM).
+  await BotStatusModel.updateOne(
+    { key: 'main' },
+    {
+      $set: {
+        backup: {
+          lastSuccessAt: status.data.lastSuccessAt,
+          lastPullAt: status.data.lastPullAt,
+          lastErrorAt: status.data.lastErrorAt,
+          problems,
+          checkedAt: now,
+        },
+      },
+    }
+  ).catch((err: unknown) => logger.warn(`[BackupMonitor] Nie zapisano stanu kopii dla HQ: ${err}`));
   const key = [...problems].sort().join(',');
   if (key === lastAlertKey) return;
 

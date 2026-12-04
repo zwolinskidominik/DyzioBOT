@@ -1,0 +1,222 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useSession } from "next-auth/react";
+import { ArrowLeft, LifeBuoy, Send, X } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { fetchWithAuth } from "@/lib/fetchWithAuth";
+import { cn } from "@/lib/utils";
+import { useMessages } from "@/i18n/LanguageProvider";
+import { helpMessages } from "@/i18n/messages/help";
+
+type Category = "bug" | "suggestion" | "question" | "abuse" | "privacy";
+const CATEGORIES: Category[] = ["bug", "suggestion", "question", "abuse", "privacy"];
+const MIN_LENGTH = 10;
+const MAX_LENGTH = 2000;
+/** Strony bez widżetu: logowanie, dokumenty prawne i sam Deezy HQ. */
+const HIDDEN_PREFIXES = ["/login", "/privacy", "/terms", "/admin", "/gz"];
+
+interface Thread {
+  id: string;
+  category: Category;
+  status: "new" | "open" | "resolved";
+  unreadForUser: boolean;
+  updatedAt: string;
+  messages: { author: "user" | "owner"; text: string; at: string }[];
+}
+
+async function postJson(url: string, method: "POST" | "PATCH", body?: unknown): Promise<Response | null> {
+  try {
+    return await fetchWithAuth(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Widżet „Pomoc” (prawy dolny róg) dla zalogowanych. Zgłoszenie trafia do Deezy HQ, odpowiedź zespołu
+ * wraca tutaj i jako DM od bota. Tekst renderowany jako zwykły tekst (React escapuje), bez HTML.
+ */
+export function HelpWidget() {
+  const { status } = useSession();
+  const pathname = usePathname() ?? "";
+  const t = useMessages(helpMessages);
+  const [open, setOpen] = useState(false);
+  const [view, setView] = useState<"list" | "new" | string>("new");
+  const [threads, setThreads] = useState<Thread[]>([]);
+  const [unread, setUnread] = useState(0);
+  const [category, setCategory] = useState<Category>("question");
+  const [text, setText] = useState("");
+  const [reply, setReply] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const hidden = status !== "authenticated" || HIDDEN_PREFIXES.some((p) => pathname.startsWith(p));
+
+  const load = useCallback(async () => {
+    const res = await fetchWithAuth("/api/feedback").catch(() => null);
+    if (!res?.ok) return;
+    const json = (await res.json()) as { threads: Thread[]; unread: number };
+    setThreads(json.threads);
+    setUnread(json.unread);
+  }, []);
+
+  useEffect(() => {
+    if (!hidden) void load();
+  }, [hidden, load]);
+
+  if (hidden) return null;
+
+  const fail = (res: Response | null) => toast.error(res?.status === 429 ? t.rateLimited : t.error);
+
+  const create = async () => {
+    if (text.trim().length < MIN_LENGTH) return void toast.error(t.tooShort(MIN_LENGTH));
+    setBusy(true);
+    const res = await postJson("/api/feedback", "POST", { category, text });
+    setBusy(false);
+    if (!res?.ok) return fail(res);
+    toast.success(t.sent);
+    setText("");
+    await load();
+    setView("list");
+  };
+
+  const sendReply = async (id: string) => {
+    setBusy(true);
+    const res = await postJson(`/api/feedback/${id}`, "POST", { text: reply });
+    setBusy(false);
+    if (!res?.ok) return fail(res);
+    setReply("");
+    void load();
+  };
+
+  const openThread = (th: Thread) => {
+    setView(th.id);
+    if (th.unreadForUser) void postJson(`/api/feedback/${th.id}`, "PATCH").then(() => load());
+  };
+
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    if (next) setView(threads.length ? "list" : "new");
+  };
+
+  const current = threads.find((th) => th.id === view);
+
+  return (
+    <div className="fixed bottom-5 right-5 z-[60] flex flex-col items-end gap-3">
+      {open ? (
+        <div className="flex max-h-[min(620px,calc(100dvh-110px))] w-[min(380px,calc(100vw-40px))] flex-col overflow-hidden rounded-xl border border-[#2f3341] bg-dark-800 shadow-2xl">
+          <div className="flex items-start gap-2 border-b border-[#23252f] p-4">
+            {view !== "new" && view !== "list" ? (
+              <button type="button" onClick={() => setView("list")} className="rounded p-1 text-[#8d94a8] hover:text-white" aria-label={t.back}>
+                <ArrowLeft className="h-4 w-4" />
+              </button>
+            ) : null}
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-white">{t.title}</p>
+              <p className="text-xs text-[#8d94a8]">{t.subtitle}</p>
+            </div>
+            <button type="button" onClick={() => setOpen(false)} className="rounded p-1 text-[#8d94a8] hover:text-white" aria-label={t.close}>
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {view === "new" || view === "list" ? (
+            <div className="flex border-b border-[#23252f] text-sm">
+              {(["new", "list"] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setView(v)}
+                  className={cn("flex-1 py-2 font-medium", view === v ? "border-b-2 border-[#5865f2] text-white" : "text-[#8d94a8] hover:text-white")}
+                >
+                  {v === "new" ? t.newMessage : t.myMessages}
+                  {v === "list" && unread ? <span className="ml-1.5 rounded-full bg-[#5865f2] px-1.5 text-[10px] text-white">{unread}</span> : null}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="flex-1 overflow-y-auto p-4">
+            {view === "new" ? (
+              <div className="space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[#8d94a8]">{t.category}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {CATEGORIES.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setCategory(c)}
+                      className={cn("rounded-full px-2.5 py-1 text-xs", category === c ? "bg-[#5865f2] text-white" : "bg-dark-900 text-[#c4cad8] hover:text-white")}
+                    >
+                      {t.categories[c]}
+                    </button>
+                  ))}
+                </div>
+                <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={t.placeholder} rows={6} maxLength={MAX_LENGTH} />
+                <Button className="w-full" onClick={() => void create()} disabled={busy || !text.trim()}>
+                  <Send className="mr-1.5 h-4 w-4" />
+                  {t.send}
+                </Button>
+              </div>
+            ) : view === "list" ? (
+              threads.length === 0 ? (
+                <p className="py-6 text-center text-sm text-[#8d94a8]">{t.empty}</p>
+              ) : (
+                <ul className="space-y-2">
+                  {threads.map((th) => (
+                    <li key={th.id}>
+                      <button type="button" onClick={() => openThread(th)} className="w-full rounded-md bg-dark-900 px-3 py-2.5 text-left hover:bg-dark-700">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="text-white/90">{t.categories[th.category]}</span>
+                          <span className="text-[#8d94a8]">{t.status[th.status]}</span>
+                        </div>
+                        <p className="mt-1 line-clamp-2 text-xs text-[#c4cad8]">{th.messages[th.messages.length - 1]?.text}</p>
+                        {th.unreadForUser ? <p className="mt-1 text-[11px] font-semibold text-[#93c5fd]">● {t.newReply}</p> : null}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )
+            ) : current ? (
+              <div className="space-y-2.5">
+                {current.messages.map((m, i) => (
+                  <div key={i} className={cn("max-w-[88%] rounded-lg px-3 py-2 text-sm", m.author === "user" ? "ml-auto bg-[#3b4aa8] text-white" : "bg-dark-900 text-white/90")}>
+                    <p className="whitespace-pre-wrap break-words">{m.text}</p>
+                    <p className="mt-1 text-[10px] opacity-60">{m.author === "user" ? t.you : t.team}</p>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+
+          {current ? (
+            <div className="flex gap-2 border-t border-[#23252f] p-3">
+              <Textarea value={reply} onChange={(e) => setReply(e.target.value)} placeholder={t.reply} rows={2} maxLength={MAX_LENGTH} className="min-h-0 flex-1" />
+              <Button size="icon" onClick={() => void sendReply(current.id)} disabled={busy || !reply.trim()} aria-label={t.send}>
+                <Send className="h-4 w-4" />
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      <button
+        type="button"
+        onClick={toggle}
+        className="relative flex items-center gap-2 rounded-full bg-[#5865f2] px-4 py-2.5 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-[1.03]"
+      >
+        <LifeBuoy className="h-4 w-4" />
+        {t.button}
+        {unread && !open ? <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-dark-800 bg-red-500" /> : null}
+      </button>
+    </div>
+  );
+}

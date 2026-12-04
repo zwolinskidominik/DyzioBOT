@@ -28,9 +28,15 @@ Repo: `zwolinskidominik/DyzioBOT` (publiczne, AGPL-3.0). Lokalnie: `C:\Dyzio\Dee
 - Etap 2 (moduły admina) - **na produkcji**. Moderacja, Anti-Spam, logi, tickety, powitania, poziomy, giveaway, sugestie, urodziny, invite tracker, kanały tymczasowe, statystyki miesięczne i Server Wrapped korzystają z języka bota. Podglądy logów, ticketów, poziomów, sugestii, zaproszeń i kanałów tymczasowych w panelu używają tego samego ustawienia.
 - Role za reakcje: podgląd i wiadomość na Discordzie korzystają z języka bota przy tworzeniu, edycji i ponownej wysyłce. Własne tytuły oraz opisy są wyświetlane bez tłumaczenia.
 
-## Narzędzia właściciela
+## Narzędzia właściciela - Deezy HQ (`deezy.cc/admin`)
 
-- Dashboard → SYSTEM → **Serwery bota** (tylko właściciel): lista wszystkich serwerów z kolekcji `bot_guilds`, którą bot zapisuje z pamięci gateway (bez zapytań REST).
+Osobny panel tylko dla `OWNER_IDS` (link „Deezy HQ” w menu użytkownika). Każde API pod `/api/owner/*` sprawdza `requireBotOwner`.
+- **Przegląd**: serwery, członkowie, wykres dołączeń/wyjść 30 dni (z `bot_guilds`), stan bota (ping, uptime z `botstatus.startedAt`), błędy 24 h, kopie, ostatnie wdrożenia (publiczne API GitHub, cache 5 min), top komend 7 dni (`command_usage_daily`, liczone w `CommandHandler`).
+- **Serwery**: lista `bot_guilds` (filtr języka, sortowanie, czarna lista = bot od razu wychodzi). Stary adres `/<guild>/bot-servers` przekierowuje tutaj.
+- **Skrzynka**: wątki `feedback_threads` z widżetu „Pomoc” (panel, zalogowani) i `/feedback` (bot). Odpowiedź z panelu = wpis w wątku + DM od bota przez REST. Nowe zgłoszenia i odpowiedzi użytkowników idą na #staff-chat serwera wsparcia. Limity: 5 nowych wątków na dobę, 10 odpowiedzi na godzinę.
+- **Ogłoszenia**: wysyłka przez bota na #changelog / #announcements (kanały z whitelisty, `allowed_mentions` bez parsowania), podgląd jak na Discordzie, szablon changelogu.
+- **Zdrowie**: błędy bota grupowane po odcisku (`bot_errors`, transport winstona `errorCollector`, zapis co 60 s), kopie (`botstatus.backup` z `backupMonitor`), usługi, wdrożenia.
+- **Narzędzia**: linki do globalnych pul, czarna lista (`bot_blacklist`), przerwa techniczna (`bot_settings.maintenance`: baner w panelu + odpowiedź bota na komendy; właściciel przechodzi). Bot czyta to z cache 30 s, fail-open.
 
 ## Serwery szczególne
 

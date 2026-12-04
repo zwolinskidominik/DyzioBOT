@@ -3,6 +3,8 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "sonner";
 import SessionProvider from "@/components/SessionProvider";
+import { HelpWidget } from "@/components/HelpWidget";
+import { MaintenanceBanner } from "@/components/MaintenanceBanner";
 import { LanguageProvider } from "@/i18n/LanguageProvider";
 import { getLang } from "@/i18n/server";
 
@@ -53,6 +55,8 @@ export default async function RootLayout({
         <LanguageProvider initialLang={lang}>
           <SessionProvider>
             {children}
+            <HelpWidget />
+            <MaintenanceBanner />
           </SessionProvider>
         </LanguageProvider>
         <Toaster position="bottom-right" richColors />

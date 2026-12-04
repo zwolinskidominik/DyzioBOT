@@ -25,6 +25,8 @@ import { ticketsMessages } from "@/i18n/messages/tickets";
 import { wordleMessages } from "@/i18n/messages/wordle";
 import { fortunesMessages } from "@/i18n/messages/fortunes";
 import { botServersMessages } from "@/i18n/messages/botServers";
+import { adminMessages } from "@/i18n/messages/admin";
+import { helpMessages } from "@/i18n/messages/help";
 
 const DICTIONARIES = {
   antiSpamMessages,
@@ -52,6 +54,8 @@ const DICTIONARIES = {
   wordleMessages,
   fortunesMessages,
   botServersMessages,
+  adminMessages,
+  helpMessages,
 };
 
 /** Spłaszczone klucze słownika z typem wartości ("string", "function" albo "array"). */

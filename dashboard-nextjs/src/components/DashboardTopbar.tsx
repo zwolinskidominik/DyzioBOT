@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { ChevronDown, LayoutDashboard, LogOut, Menu, X } from "lucide-react";
+import { ChevronDown, LayoutDashboard, LogOut, Menu, ShieldCheck, X } from "lucide-react";
+import { OWNER_IDS } from "@/lib/owner";
 import { signOut, useSession } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -115,6 +116,16 @@ export function DashboardTopbar({
                       <LayoutDashboard className="h-4 w-4 text-bot-light transition-colors group-hover:text-bot-primary" />
                       <span className="text-sm font-medium text-foreground transition-colors group-hover:text-white">{t.myServers}</span>
                     </Link>
+                    {OWNER_IDS.includes(session.user.id ?? "") && (
+                      <Link
+                        href="/admin"
+                        onClick={() => setUserOpen(false)}
+                        className="group flex w-full items-center gap-3 rounded-md border border-transparent px-3 py-2.5 transition-all hover:border-bot-blue/20 hover:bg-bot-blue/10"
+                      >
+                        <ShieldCheck className="h-4 w-4 text-amber-400" />
+                        <span className="text-sm font-medium text-foreground transition-colors group-hover:text-white">Deezy HQ</span>
+                      </Link>
+                    )}
                     <button
                       onClick={() => signOut({ callbackUrl: "/" })}
                       className="group flex w-full items-center gap-3 rounded-md border border-transparent px-3 py-2.5 transition-all hover:border-red-500/20 hover:bg-red-500/10"

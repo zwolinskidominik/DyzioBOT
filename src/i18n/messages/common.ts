@@ -16,6 +16,8 @@ export const commonMessages = defineMessages({
     cooldown: (seconds: number) =>
       `Odczekaj jeszcze ${seconds} ${plural(seconds, ['sekundę', 'sekundy', 'sekund'])} przed ponownym użyciem tej komendy.`,
     notAvailableInLanguage: '🌐 Ta komenda jest na razie dostępna tylko na serwerach z językiem polskim.',
+    blocked: '⛔ Nie możesz korzystać z Deezy.',
+    maintenance: 'Trwa przerwa techniczna. Deezy wróci za chwilę.',
   },
   en: {
     guildOnly: 'This command only works in a server.',
@@ -31,5 +33,7 @@ export const commonMessages = defineMessages({
     cooldown: (seconds: number) =>
       `Please wait ${seconds} more ${pluralEn(seconds, 'second', 'seconds')} before using this command again.`,
     notAvailableInLanguage: '🌐 This command is currently only available in Polish-language servers.',
+    blocked: "⛔ You can't use Deezy.",
+    maintenance: 'Deezy is under maintenance and will be back shortly.',
   },
 });

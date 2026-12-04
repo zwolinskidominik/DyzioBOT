@@ -72,6 +72,7 @@ const UTILITY_COMMANDS: UtilityCommand[] = [
   // misc/
   { name: "help", category: "misc" },
   { name: "ping", category: "misc" },
+  { name: "feedback", category: "misc" },
   { name: "embed", category: "misc" },
   { name: "emoji", category: "misc" },
   { name: "avatar", category: "misc" },

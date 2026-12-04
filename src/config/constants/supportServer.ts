@@ -9,3 +9,6 @@ export const BOT_SERVER_COUNT_CHANNEL = {
   channelId: '1564029992726429696',
   template: '🌐 Servers: {count}',
 } as const;
+
+/** Kanał zespołu na serwerze wsparcia - powiadomienia o nowych zgłoszeniach (/feedback, widżet Pomoc). */
+export const SUPPORT_STAFF_CHANNEL_ID = '1563365697784913933';

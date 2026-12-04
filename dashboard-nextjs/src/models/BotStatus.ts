@@ -16,6 +16,16 @@ const BotStatusSchema = new mongoose.Schema(
 export interface BotStatusDoc {
   ping: number;
   updatedAt: Date;
+  /** Start procesu bota (uptime). */
+  startedAt?: Date;
+  /** Stan kopii zapasowych zapisywany przez backupMonitor bota. */
+  backup?: {
+    lastSuccessAt?: Date | null;
+    lastPullAt?: Date | null;
+    lastErrorAt?: Date | null;
+    problems?: string[];
+    checkedAt?: Date;
+  };
 }
 
 /** Heartbeat starszy niż to = bot offline (rozłączony, zawieszony albo wyłączony). */

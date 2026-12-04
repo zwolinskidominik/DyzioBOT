@@ -5,6 +5,7 @@ Najnowsze na górze. Nie usuwaj starych wpisów - jeśli coś się zmieniło, do
 | Data | Ustalenie | Powód / uwagi |
 |---|---|---|
 | 2026-11-30 | Discord previews and bot-generated defaults follow the server's bot language. Editor controls and hints follow the dashboard language. | Administrator-authored titles, descriptions, and role names are displayed verbatim. |
+| 2026-12-04 | Deezy HQ (`/admin`) jako osobny panel właściciela; zgłoszenia przez widżet „Pomoc” (wymaga logowania) i `/feedback`, odpowiedzi jako DM od bota; premium odłożone | Wybór Dominika („wszystkie sekcje bez punktu 7”) |
 | 2026-11-30 | Write commit messages, pull request titles and descriptions, and other GitHub updates in English | Dominik's preference for repository collaboration |
 | 2026-11-29 | Kontekst między agentami (Claude, ChatGPT) przekazujemy przez `docs/handoff/`, nie przez historię czatów | Niezależność od limitów jednego dostawcy |
 | 2026-11-28 | `/fortune` tylko na GameZone, tylko PL; pulą zarządza moduł „Wróżby” w dashboardzie, widoczny tylko dla właściciela bota | Wróżby są polskie i „prywatne” dla GameZone |

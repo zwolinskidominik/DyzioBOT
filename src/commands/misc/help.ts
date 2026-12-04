@@ -45,6 +45,7 @@ const ALL_COMMANDS: CommandInfo[] = [
   { name: 'dog', usage: () => '/dog' },
   { name: 'emoji', usage: () => '/emoji' },
   { name: 'faceit', usage: () => '/faceit <nick>' },
+  { name: 'feedback', usage: () => '/feedback <type>' },
   { name: 'level', usage: (u) => `/level [${u}]` },
   { name: 'meme', usage: () => '/meme', ownerGuildsOnly: true },
   { name: 'ping', usage: () => '/ping' },

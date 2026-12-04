@@ -10,7 +10,6 @@ import {
   Lightbulb, Ticket, HelpCircle, Tv, Smile, FileText, BarChart3, Activity,
   Radio, ScrollText, Gamepad2, Gift, ShieldAlert, Star, Dices, Puzzle, PartyPopper, Plus, SmilePlus, Wrench, Gavel, Settings,
   Sparkles,
-  Server,
 } from "lucide-react";
 import { prefetchGuildData } from "@/lib/cache";
 import { OWNER_IDS, OWNER_GUILD_IDS } from "@/lib/owner";
@@ -113,7 +112,6 @@ const moduleGroups: ModuleGroup[] = [
       { id: "audit-logs", name: "auditLogs", icon: ScrollText, href: "/audit-logs" },
       { id: "disboard", name: "disboard", icon: Star, href: "/disboard", ownerOnly: true, ownerGuildOnly: true },
       { id: "bot-emojis", name: "botEmojis", icon: SmilePlus, href: "/bot-emojis", ownerOnly: true },
-      { id: "bot-servers", name: "botServers", icon: Server, href: "/bot-servers", ownerOnly: true, ownerGuildOnly: true },
     ],
   },
 ];
