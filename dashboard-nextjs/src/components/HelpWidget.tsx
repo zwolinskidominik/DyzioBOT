@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { ArrowLeft, MessageCircle, Send, X } from "lucide-react";
+import { ArrowLeft, Send, X } from "lucide-react";
+import { ChatBubbleIcon } from "@/components/ChatBubbleIcon";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,6 +23,9 @@ const HIDDEN_PREFIXES = ["/login", "/privacy", "/terms", "/admin", "/gz"];
 /** Animacja: okrągły przycisk → pigułka z napisem (hover) → okienko (klik), jeden element zmieniający kształt. */
 const BUTTON_SIZE = 52;
 const MORPH_MS = 380;
+/** Najechanie: pigułka rozwija się wolniej i miękko, napis dojeżdża do ikony. */
+const HOVER_MS = 420;
+const HOVER_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
 const OPEN_WIDTH = "min(380px, calc(100vw - 40px))";
 const OPEN_HEIGHT = "min(600px, calc(100dvh - 100px))";
 
@@ -154,7 +158,8 @@ export function HelpWidget() {
     borderRadius: open ? 16 : BUTTON_SIZE / 2,
     backgroundColor: open ? "#1F2129" : "#5865f2",
     boxShadow: open ? "0 0 0 1px #2f3341, 0 24px 60px rgba(0,0,0,0.55)" : "0 8px 24px rgba(88,101,242,0.35)",
-    transition: `width ${MORPH_MS}ms ${easing}, height ${MORPH_MS}ms ${easing}, border-radius ${MORPH_MS}ms ${easing}, background-color 220ms ease, box-shadow ${MORPH_MS}ms ease`,
+    // Szerokość zmienia się też przy najechaniu - wtedy wolniej i miękko; przy otwieraniu okienka szybciej.
+    transition: `width ${open ? MORPH_MS : HOVER_MS}ms ${open ? easing : HOVER_EASING}, height ${MORPH_MS}ms ${easing}, border-radius ${MORPH_MS}ms ${easing}, background-color 220ms ease, box-shadow ${MORPH_MS}ms ease`,
   };
 
   return (
@@ -177,15 +182,15 @@ export function HelpWidget() {
         tabIndex={open ? -1 : 0}
       >
         <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center">
-          <MessageCircle className="h-6 w-6" strokeWidth={2} />
+          <ChatBubbleIcon className="h-[26px] w-[26px] text-white" dotColor="#5865f2" />
         </span>
         <span
           ref={labelRef}
           className="whitespace-nowrap pl-4 text-sm font-semibold"
           style={{
             opacity: hovered && !open ? 1 : 0,
-            transform: hovered && !open ? "translateX(0)" : "translateX(8px)",
-            transition: `opacity 200ms ease ${hovered ? 80 : 0}ms, transform ${MORPH_MS}ms ${easing}`,
+            transform: hovered && !open ? "translateX(0)" : "translateX(10px)",
+            transition: `opacity ${hovered ? 260 : 140}ms ease ${hovered ? 90 : 0}ms, transform ${HOVER_MS}ms ${HOVER_EASING}`,
           }}
         >
           {t.button}
