@@ -24,7 +24,9 @@ const HIDDEN_PREFIXES = ["/login", "/privacy", "/terms", "/admin", "/gz"];
 const BUTTON_SIZE = 52;
 const MORPH_MS = 380;
 /** Najechanie: pigułka rozwija się wolniej i miękko, napis dojeżdża do ikony. */
-const HOVER_MS = 420;
+const HOVER_MS = 520;
+/** Rogi rozwiniętej pigułki: koło (26) płynnie przechodzi w zaokrąglony prostokąt. */
+const HOVER_RADIUS = 14;
 const HOVER_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
 const OPEN_WIDTH = "min(380px, calc(100vw - 40px))";
 const OPEN_HEIGHT = "min(600px, calc(100dvh - 100px))";
@@ -155,16 +157,21 @@ export function HelpWidget() {
   const containerStyle: CSSProperties = {
     width: open ? OPEN_WIDTH : hovered ? `${BUTTON_SIZE + labelWidth + 8}px` : `${BUTTON_SIZE}px`,
     height: open ? OPEN_HEIGHT : `${BUTTON_SIZE}px`,
-    borderRadius: open ? 16 : BUTTON_SIZE / 2,
+    borderRadius: open ? 16 : hovered ? HOVER_RADIUS : BUTTON_SIZE / 2,
     backgroundColor: open ? "#1F2129" : "#5865f2",
     boxShadow: open ? "0 0 0 1px #2f3341, 0 24px 60px rgba(0,0,0,0.55)" : "0 8px 24px rgba(88,101,242,0.35)",
     // Szerokość zmienia się też przy najechaniu - wtedy wolniej i miękko; przy otwieraniu okienka szybciej.
-    transition: `width ${open ? MORPH_MS : HOVER_MS}ms ${open ? easing : HOVER_EASING}, height ${MORPH_MS}ms ${easing}, border-radius ${MORPH_MS}ms ${easing}, background-color 220ms ease, box-shadow ${MORPH_MS}ms ease`,
+    // Jedna bryła: szerokość i rogi tego samego elementu animują się razem (bez scaleX - nie rozciąga ikony).
+    // Prawa krawędź zakotwiczona (right-5), więc rośnie tylko w lewo. Przerwane przejście CSS
+    // wraca płynnie od bieżącej wartości.
+    transition: open
+      ? `width ${MORPH_MS}ms ${easing}, height ${MORPH_MS}ms ${easing}, border-radius ${MORPH_MS}ms ${easing}, background-color 220ms ease, box-shadow ${MORPH_MS}ms ease`
+      : `width ${HOVER_MS}ms ${HOVER_EASING}, height ${MORPH_MS}ms ${easing}, border-radius ${HOVER_MS}ms ${HOVER_EASING}, background-color 220ms ease, box-shadow ${MORPH_MS}ms ease`,
   };
 
   return (
     <div
-      className="fixed bottom-5 right-5 z-[60] overflow-hidden motion-reduce:!transition-none"
+      className="fixed bottom-5 right-5 z-[60] overflow-hidden"
       style={containerStyle}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
