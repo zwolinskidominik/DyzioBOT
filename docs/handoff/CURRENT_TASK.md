@@ -22,6 +22,10 @@ Angielska wersja - etap 2 jest na produkcji. Następny krok dla tego etapu: spra
 
 ## Dziennik przekazań
 
+### 2026-12-05 - Claude Cowork (menu Deezy HQ)
+- Zrobione: boczne menu Deezy HQ w tym samym stylu co panel serwera (`AdminSidebar`: logo + plakietka HQ, przycisk powrotu w miejscu wyboru serwera, zwijane grupy, licznik nieprzeczytanych przy Skrzynce z `GET /api/owner/inbox/unread`).
+- Sprawdzone: typecheck i vitest panelu (217). Wygląd na produkcji do sprawdzenia po wdrożeniu.
+
 ### 2026-12-04 - Claude Cowork (Deezy HQ)
 - Zrobione: panel właściciela `deezy.cc/admin` z sekcjami Przegląd, Serwery, Skrzynka, Ogłoszenia, Zdrowie, Narzędzia (bez premium). Bot: `/feedback`, czarna lista i przerwa techniczna w `CommandHandler`, licznik użycia komend, zbieranie błędów do `bot_errors`, `startedAt` i stan kopii w `botstatus`, wyjście z serwera z czarnej listy przy `guildCreate`. Panel: widżet „Pomoc”, baner przerwy, API `/api/owner/*`, `/api/feedback`, `/api/maintenance`.
 - Sprawdzone w sandboksie: typecheck bota (src + tests) i panelu, nowe testy bota (botControlService, errorCollector, feedbackService, `/feedback`, CommandHandler + HQ) i cały vitest panelu (217).

@@ -5,6 +5,11 @@ export const adminMessages = defineMessages({
   pl: {
     brand: "Deezy HQ",
     backToDashboard: "Wróć do panelu",
+    groups: {
+      community: "ZGŁOSZENIA I KOMUNIKACJA",
+      bot: "BOT",
+      system: "SYSTEM",
+    },
     nav: {
       overview: "Przegląd",
       servers: "Serwery",
@@ -153,6 +158,11 @@ export const adminMessages = defineMessages({
   en: {
     brand: "Deezy HQ",
     backToDashboard: "Back to dashboard",
+    groups: {
+      community: "MESSAGES & COMMUNICATION",
+      bot: "BOT",
+      system: "SYSTEM",
+    },
     nav: {
       overview: "Overview",
       servers: "Servers",
