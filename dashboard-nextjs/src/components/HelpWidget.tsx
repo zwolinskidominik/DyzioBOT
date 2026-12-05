@@ -238,7 +238,7 @@ export function HelpWidget() {
 
           <div className="flex-1 overflow-y-auto p-4">
             {view === "new" ? (
-              <div className="space-y-3">
+              <div className="flex h-full flex-col gap-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-[#8d94a8]">{t.category}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {CATEGORIES.map((c) => (
@@ -252,7 +252,7 @@ export function HelpWidget() {
                     </button>
                   ))}
                 </div>
-                <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={t.placeholder} rows={6} maxLength={MAX_LENGTH} />
+                <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={t.placeholder} rows={6} maxLength={MAX_LENGTH} className="min-h-[120px] flex-1 resize-none" />
                 <Button className="w-full" onClick={() => void create()} disabled={busy || !text.trim()}>
                   <Send className="mr-1.5 h-4 w-4" />
                   {t.send}
