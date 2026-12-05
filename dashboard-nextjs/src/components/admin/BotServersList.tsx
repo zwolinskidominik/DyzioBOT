@@ -277,7 +277,14 @@ export default function BotServersList() {
                             </div>
                           </td>
                           <td className="px-2 py-2.5 text-right tabular-nums text-[#c4cad8]">{s.memberCount.toLocaleString(locale)}</td>
-                          <td className="px-2 py-2.5 text-[#c4cad8]">{s.language === "en" ? "🇬🇧 EN" : "🇵🇱 PL"}</td>
+                          <td className="px-2 py-2.5 text-[#c4cad8]">
+                            {/* Obrazki zamiast emoji flag - Windows nie rysuje flag z emoji (pokazuje same litery). */}
+                            <span className="flex items-center gap-2">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={s.language === "en" ? "/flags/us.svg" : "/flags/pl.svg"} alt="" className="h-3.5 w-5 rounded-[2px] object-cover" />
+                              {s.language === "en" ? "EN" : "PL"}
+                            </span>
+                          </td>
                           <td className="px-2 py-2.5 text-[#c4cad8]">{formatDate(s.joinedAt)}</td>
                           <td className="flex gap-1 px-2 py-2.5">
                             {s.present ? (
