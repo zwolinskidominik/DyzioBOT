@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { fetchWithAuth } from "@/lib/fetchWithAuth";
+import { OPEN_HELP_EVENT, notifyNotificationsChanged } from "@/lib/notificationEvents";
 import { cn } from "@/lib/utils";
 import { useMessages } from "@/i18n/LanguageProvider";
 import { helpMessages } from "@/i18n/messages/help";
@@ -71,6 +72,17 @@ export function HelpWidget() {
     if (!hidden) void load();
   }, [hidden, load]);
 
+  // Dzwonek w górnym pasku otwiera widżet na liście zgłoszeń.
+  useEffect(() => {
+    const onOpen = () => {
+      setOpen(true);
+      setView("list");
+      void load();
+    };
+    window.addEventListener(OPEN_HELP_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_HELP_EVENT, onOpen);
+  }, [load]);
+
   if (hidden) return null;
 
   const fail = (res: Response | null) => toast.error(res?.status === 429 ? t.rateLimited : t.error);
@@ -98,7 +110,11 @@ export function HelpWidget() {
 
   const openThread = (th: Thread) => {
     setView(th.id);
-    if (th.unreadForUser) void postJson(`/api/feedback/${th.id}`, "PATCH").then(() => load());
+    if (th.unreadForUser) {
+      void postJson(`/api/feedback/${th.id}`, "PATCH")
+        .then(() => load())
+        .then(() => notifyNotificationsChanged());
+    }
   };
 
   const toggle = () => {

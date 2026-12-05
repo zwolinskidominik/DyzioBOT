@@ -72,7 +72,7 @@ export async function POST(request: Request) {
     });
     const threadId = String(thread._id);
     await notifyStaff(
-      staffNotification({ threadId, category: parsed.data.category, userId, text: parsed.data.text, source: "web" })
+      staffNotification({ threadId, category: parsed.data.category, userId, text: parsed.data.text, source: "web", kind: "new" })
     );
     return NextResponse.json({ success: true, id: threadId });
   } catch (error) {

@@ -22,6 +22,10 @@ Angielska wersja - etap 2 jest na produkcji. Następny krok dla tego etapu: spra
 
 ## Dziennik przekazań
 
+### 2026-12-05 - Claude Cowork (powiadomienia)
+- Zrobione: dzwonek obok nicku w górnym pasku panelu (`NotificationBell`, `GET /api/notifications`, odświeżanie co 60 s przy widocznej karcie): użytkownik widzi nowe odpowiedzi zespołu (klik otwiera widżet Pomoc), właściciel dodatkowo nieprzeczytane zgłoszenia w Skrzynce. Nowe zgłoszenie (widżet i `/feedback`) oraz odpowiedź użytkownika w wątku idą teraz także jako DM od bota do `OWNER_IDS`, obok #staff-chat.
+- Sprawdzone: typecheck bota i panelu, testy `/feedback` i vitest panelu (220).
+
 ### 2026-12-05 - Claude Cowork (menu Deezy HQ)
 - Zrobione: boczne menu Deezy HQ w tym samym stylu co panel serwera (`AdminSidebar`: logo + plakietka HQ, przycisk powrotu w miejscu wyboru serwera, zwijane grupy, licznik nieprzeczytanych przy Skrzynce z `GET /api/owner/inbox/unread`).
 - Sprawdzone: typecheck i vitest panelu (217). Wygląd na produkcji do sprawdzenia po wdrożeniu.

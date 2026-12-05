@@ -33,6 +33,7 @@ import { POST as feedbackReply } from "@/app/api/feedback/[id]/route";
 import { POST as announce } from "@/app/api/owner/announcements/route";
 import { POST as blacklistAdd } from "@/app/api/owner/blacklist/route";
 import { GET as inboxGet } from "@/app/api/owner/inbox/route";
+import { GET as notificationsGet } from "@/app/api/notifications/route";
 
 const OWNER = "111111111111111111";
 const THREAD_ID = "64b7f0c2a1e4d3b2c1a09f87";
@@ -144,5 +145,32 @@ describe("Help widget API", () => {
         }),
     });
     expect((await feedbackReply(json({ text: "jeszcze raz" }), params(THREAD_ID))).status).toBe(429);
+  });
+});
+
+describe("Notification bell API", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    FeedbackThread.countDocuments.mockResolvedValue(2);
+  });
+
+  it("requires login", async () => {
+    asUser(null);
+    expect((await notificationsGet()).status).toBe(401);
+  });
+
+  it("counts only my replies for regular users and never the owner inbox", async () => {
+    asUser("555555555555555555");
+    const json = await (await notificationsGet()).json();
+    expect(json).toEqual({ replies: 2, inbox: 0, isOwner: false });
+    expect(FeedbackThread.countDocuments).toHaveBeenCalledTimes(1);
+    expect(FeedbackThread.countDocuments).toHaveBeenCalledWith({ userId: "555555555555555555", unreadForUser: true });
+  });
+
+  it("adds unread inbox threads for the bot owner", async () => {
+    asUser(OWNER);
+    const json = await (await notificationsGet()).json();
+    expect(json).toEqual({ replies: 2, inbox: 2, isOwner: true });
+    expect(FeedbackThread.countDocuments).toHaveBeenCalledWith({ unreadForOwner: true });
   });
 });

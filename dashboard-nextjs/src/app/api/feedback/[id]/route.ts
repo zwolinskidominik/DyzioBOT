@@ -49,7 +49,7 @@ export async function POST(request: Request, { params }: Params) {
       }
     );
     await notifyStaff(
-      staffNotification({ threadId: id, category: thread.category, userId, text: parsed.data.text, source: "web" })
+      staffNotification({ threadId: id, category: thread.category, userId, text: parsed.data.text, source: "web", kind: "reply" })
     );
     return NextResponse.json({ success: true });
   } catch (error) {

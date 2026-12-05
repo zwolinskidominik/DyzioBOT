@@ -7,6 +7,7 @@ import { OWNER_IDS } from "@/lib/owner";
 import { signOut, useSession } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { NotificationBell } from "@/components/NotificationBell";
 import { useMessages } from "@/i18n/LanguageProvider";
 import { commonMessages } from "@/i18n/messages/common";
 
@@ -80,6 +81,8 @@ export function DashboardTopbar({
 
         <div className="flex items-center gap-2 sm:gap-4">
           <LanguageSwitcher />
+
+          {session?.user && <NotificationBell />}
 
           {session?.user && (
             <div className="relative" ref={userDropdownRef}>

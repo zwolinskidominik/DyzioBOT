@@ -7,6 +7,7 @@ import { Ban, CheckCircle2, Copy, RotateCcw, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { fetchWithAuth } from "@/lib/fetchWithAuth";
+import { notifyNotificationsChanged } from "@/lib/notificationEvents";
 import { cn } from "@/lib/utils";
 import { useMessages } from "@/i18n/LanguageProvider";
 import { adminMessages } from "@/i18n/messages/admin";
@@ -55,6 +56,7 @@ function ThreadView({ id, t, onChanged }: { id: string; t: AdminText; onChanged:
     setThread(json.thread);
     setNote(json.thread.ownerNote);
     onChanged();
+    notifyNotificationsChanged();
   }, [id, onChanged]);
 
   useEffect(() => {

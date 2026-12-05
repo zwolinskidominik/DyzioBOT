@@ -6,6 +6,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { ArrowLeft, ChevronRight, HeartPulse, Inbox, LayoutDashboard, Megaphone, Server, Wrench } from "lucide-react";
 import { fetchWithAuth } from "@/lib/fetchWithAuth";
+import { NOTIFICATIONS_CHANGED_EVENT } from "@/lib/notificationEvents";
 import { useMessages } from "@/i18n/LanguageProvider";
 import { adminMessages } from "@/i18n/messages/admin";
 import type { AdminText } from "@/components/admin/hq";
@@ -59,12 +60,16 @@ export function AdminSidebar({ isOpen = false, onClose }: { isOpen?: boolean; on
     } catch {}
   }, []);
 
-  // Licznik odświeżany przy każdej zmianie strony (np. po przeczytaniu zgłoszenia w Skrzynce).
+  // Licznik odświeżany przy zmianie strony i po przeczytaniu zgłoszenia w Skrzynce.
   useEffect(() => {
-    fetchWithAuth("/api/owner/inbox/unread")
-      .then((res) => (res.ok ? (res.json() as Promise<{ unread: number }>) : null))
-      .then((json) => setUnread(json?.unread ?? 0))
-      .catch(() => setUnread(0));
+    const load = () =>
+      fetchWithAuth("/api/owner/inbox/unread")
+        .then((res) => (res.ok ? (res.json() as Promise<{ unread: number }>) : null))
+        .then((json) => setUnread(json?.unread ?? 0))
+        .catch(() => setUnread(0));
+    void load();
+    window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, load);
+    return () => window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, load);
   }, [pathname]);
 
   const toggleGroup = (id: string) => {

@@ -14,6 +14,7 @@ import { createFeedbackThread, FEEDBACK_MIN_LENGTH } from '../../services/feedba
 import { feedbackMessages } from '../../i18n/messages/feedback';
 import { getGuildLanguage } from '../../i18n/guildLanguage';
 import { SUPPORT_STAFF_CHANNEL_ID } from '../../config/constants/supportServer';
+import { OWNER_IDS } from '../../config/constants/owner';
 import { createErrorEmbed } from '../../utils/embedHelpers';
 import logger from '../../utils/logger';
 
@@ -46,10 +47,11 @@ function isCategory(value: string): value is FeedbackCategory {
   return (FEEDBACK_CATEGORIES as readonly string[]).includes(value);
 }
 
-/** Powiadomienie dla zespołu na serwerze wsparcia (bez pingów, treść jako zwykły tekst w embedzie). */
+/**
+ * Powiadomienie dla zespołu: #staff-chat na serwerze wsparcia + DM do właścicieli bota
+ * (bez pingów, treść jako zwykły tekst w embedzie). Błąd jednego odbiorcy nie blokuje reszty.
+ */
 async function notifyStaff(client: Client, threadId: string, category: FeedbackCategory, userId: string, guildName: string | null, text: string) {
-  const channel = await client.channels.fetch(SUPPORT_STAFF_CHANNEL_ID).catch(() => null);
-  if (!channel?.isSendable()) return;
   const embed = new EmbedBuilder()
     .setColor(0x5865f2)
     .setTitle(`📬 ${feedbackMessages.pl.categories[category]} (/feedback)`)
@@ -60,7 +62,15 @@ async function notifyStaff(client: Client, threadId: string, category: FeedbackC
     )
     .setURL(`https://deezy.cc/admin/inbox?thread=${threadId}`)
     .setTimestamp();
-  await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
+  const payload = { embeds: [embed], allowedMentions: { parse: [] } };
+
+  const channel = await client.channels.fetch(SUPPORT_STAFF_CHANNEL_ID).catch(() => null);
+  const sends: Promise<unknown>[] = channel?.isSendable() ? [channel.send(payload)] : [];
+  for (const ownerId of OWNER_IDS) {
+    sends.push(client.users.fetch(ownerId).then((owner) => owner.send(payload)));
+  }
+  const failed = (await Promise.allSettled(sends)).filter((r) => r.status === 'rejected').length;
+  if (failed) logger.warn(`[Feedback] Nie dostarczono ${failed} powiadomień o zgłoszeniu ${threadId}`);
 }
 
 export async function run({ interaction, client }: ICommandOptions): Promise<void> {

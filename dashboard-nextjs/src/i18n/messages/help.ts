@@ -31,6 +31,14 @@ export const helpMessages = defineMessages({
     newReply: "nowa odpowiedź",
     close: "Zamknij",
     maintenance: "Trwa przerwa techniczna. Deezy może chwilowo nie odpowiadać.",
+    notifications: {
+      bell: "Powiadomienia",
+      bellUnread: (n: number) => `Powiadomienia (${n} nowe)`,
+      title: "Powiadomienia",
+      empty: "Nic nowego.",
+      inbox: (n: number) => (n === 1 ? "1 nowe zgłoszenie w Skrzynce" : `Nowe zgłoszenia w Skrzynce: ${n}`),
+      replies: (n: number) => (n === 1 ? "Zespół Deezy odpowiedział na Twoje zgłoszenie" : `Nowe odpowiedzi zespołu Deezy: ${n}`),
+    },
   },
   en: {
     button: "Help",
@@ -61,5 +69,13 @@ export const helpMessages = defineMessages({
     newReply: "new reply",
     close: "Close",
     maintenance: "Deezy is under maintenance and may not respond for a moment.",
+    notifications: {
+      bell: "Notifications",
+      bellUnread: (n: number) => `Notifications (${n} new)`,
+      title: "Notifications",
+      empty: "Nothing new.",
+      inbox: (n: number) => (n === 1 ? "1 new message in the Inbox" : `${n} new messages in the Inbox`),
+      replies: (n: number) => (n === 1 ? "The Deezy team replied to your message" : `${n} new replies from the Deezy team`),
+    },
   },
 });

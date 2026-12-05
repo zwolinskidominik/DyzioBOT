@@ -1,4 +1,5 @@
 import { SUPPORT_CHANNELS } from "./hq";
+import { OWNER_IDS } from "./owner";
 
 /**
  * Wysyłka przez bota z Deezy HQ (REST Discorda z tokenem bota, który panel już ma). Treść wiadomości
@@ -80,11 +81,21 @@ const CATEGORY_LABEL: Record<string, string> = {
 };
 
 /** Powiadomienie zespołu na #staff-chat o nowym zgłoszeniu z widżetu. */
-export function staffNotification(input: { threadId: string; category: string; userId: string; text: string; source: "web" | "discord" }): MessagePayload {
+export function staffNotification(input: {
+  threadId: string;
+  category: string;
+  userId: string;
+  text: string;
+  source: "web" | "discord";
+  kind: "new" | "reply";
+}): MessagePayload {
   return {
     embeds: [
       {
-        title: `📬 ${CATEGORY_LABEL[input.category] ?? input.category} (${input.source === "web" ? "widżet Pomoc" : "/feedback"})`,
+        title:
+          input.kind === "reply"
+            ? `💬 Nowa odpowiedź w zgłoszeniu (${CATEGORY_LABEL[input.category] ?? input.category})`
+            : `📬 ${CATEGORY_LABEL[input.category] ?? input.category} (${input.source === "web" ? "widżet Pomoc" : "/feedback"})`,
         description: input.text.slice(0, 1500),
         url: `https://deezy.cc/admin/inbox?thread=${input.threadId}`,
         color: 0x5865f2,
@@ -95,8 +106,13 @@ export function staffNotification(input: { threadId: string; category: string; u
   };
 }
 
-export function notifyStaff(payload: MessagePayload): Promise<RestResult> {
-  return sendChannelMessage(SUPPORT_CHANNELS.staff, payload);
+/** Nowe zgłoszenie / odpowiedź użytkownika: #staff-chat + DM od bota do właścicieli. Nigdy nie rzuca. */
+export async function notifyStaff(payload: MessagePayload): Promise<RestResult> {
+  const [channel] = await Promise.all([
+    sendChannelMessage(SUPPORT_CHANNELS.staff, payload),
+    ...OWNER_IDS.map((ownerId) => sendDirectMessage(ownerId, payload)),
+  ]);
+  return channel;
 }
 
 /** Odpowiedź zespołu w DM, w języku zgłoszenia. */

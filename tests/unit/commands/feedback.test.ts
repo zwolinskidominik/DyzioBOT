@@ -23,8 +23,12 @@ function setup(text = 'Wordle nie działa na kanale') {
     showModal: jest.fn().mockResolvedValue(undefined),
     awaitModalSubmit: jest.fn().mockResolvedValue(submit),
   };
-  const client = { channels: { fetch: jest.fn().mockResolvedValue({ isSendable: () => true, send }) } };
-  return { interaction, client, submit, send };
+  const dm = jest.fn().mockResolvedValue(undefined);
+  const client = {
+    channels: { fetch: jest.fn().mockResolvedValue({ isSendable: () => true, send }) },
+    users: { fetch: jest.fn().mockResolvedValue({ send: dm }) },
+  };
+  return { interaction, client, submit, send, dm };
 }
 
 describe('/feedback', () => {
@@ -32,8 +36,9 @@ describe('/feedback', () => {
 
   it('creates a thread from the modal and notifies the team without pings', async () => {
     createFeedbackThread.mockResolvedValue({ ok: true, data: { id: 't1' } });
-    const { interaction, client, submit, send } = setup();
+    const { interaction, client, submit, send, dm } = setup();
     await run({ interaction, client } as never);
+    expect(dm).toHaveBeenCalledWith(expect.objectContaining({ allowedMentions: { parse: [] } }));
     expect(createFeedbackThread).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'u1', category: 'bug', source: 'discord', guildId: 'g1', lang: 'pl' })
     );
