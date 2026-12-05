@@ -72,14 +72,22 @@ export function HelpWidget() {
   const [labelWidth, setLabelWidth] = useState(56);
   const labelRef = useRef<HTMLSpanElement>(null);
 
-  const hidden = status !== "authenticated" || HIDDEN_PREFIXES.some((p) => pathname.startsWith(p));
+  // Na stronach bez widżetu (np. Deezy HQ) dzwonek może go otworzyć na żądanie.
+  const [forced, setForced] = useState(false);
+  // Zamknięcie; widżet otwarty na żądanie znika dopiero po animacji zwijania.
+  const closeWidget = useCallback(() => {
+    setOpen(false);
+    window.setTimeout(() => setForced(false), 450);
+  }, []);
+  const hidden = status !== "authenticated" || (!forced && HIDDEN_PREFIXES.some((p) => pathname.startsWith(p)));
 
   const load = useCallback(async () => {
     const res = await fetchWithAuth("/api/feedback").catch(() => null);
-    if (!res?.ok) return;
+    if (!res?.ok) return [];
     const json = (await res.json()) as { threads: Thread[]; unread: number };
     setThreads(json.threads);
     setUnread(json.unread);
+    return json.threads;
   }, []);
 
   useEffect(() => {
@@ -88,10 +96,19 @@ export function HelpWidget() {
 
   // Dzwonek w górnym pasku otwiera widżet na liście zgłoszeń.
   useEffect(() => {
+    // Kliknięcie powiadomienia: otwórz widżet od razu na wątku z nową odpowiedzią (albo na liście).
     const onOpen = () => {
+      setForced(true);
       setOpen(true);
       setView("list");
-      void load();
+      void load().then((list) => {
+        const fresh = list.find((th) => th.unreadForUser);
+        if (!fresh) return;
+        setView(fresh.id);
+        void postJson(`/api/feedback/${fresh.id}`, "PATCH")
+          .then(() => load())
+          .then(() => notifyNotificationsChanged());
+      });
     };
     window.addEventListener(OPEN_HELP_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_HELP_EVENT, onOpen);
@@ -105,7 +122,7 @@ export function HelpWidget() {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") closeWidget();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -227,7 +244,7 @@ export function HelpWidget() {
               <p className="font-semibold text-white">{t.title}</p>
               <p className="text-xs text-[#8d94a8]">{t.subtitle}</p>
             </div>
-            <button type="button" onClick={() => setOpen(false)} className="rounded p-1 text-[#8d94a8] hover:text-white" aria-label={t.close}>
+            <button type="button" onClick={closeWidget} className="rounded p-1 text-[#8d94a8] hover:text-white" aria-label={t.close}>
               <X className="h-4 w-4" />
             </button>
           </div>
