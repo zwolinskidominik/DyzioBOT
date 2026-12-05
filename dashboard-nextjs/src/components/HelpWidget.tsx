@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { ArrowLeft, LifeBuoy, Send, X } from "lucide-react";
+import { ArrowLeft, MessageCircle, Send, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,6 +19,11 @@ const MIN_LENGTH = 10;
 const MAX_LENGTH = 2000;
 /** Strony bez widżetu: logowanie, dokumenty prawne i sam Deezy HQ. */
 const HIDDEN_PREFIXES = ["/login", "/privacy", "/terms", "/admin", "/gz"];
+/** Animacja: okrągły przycisk → pigułka z napisem (hover) → okienko (klik), jeden element zmieniający kształt. */
+const BUTTON_SIZE = 52;
+const MORPH_MS = 380;
+const OPEN_WIDTH = "min(380px, calc(100vw - 40px))";
+const OPEN_HEIGHT = "min(600px, calc(100dvh - 100px))";
 
 interface Thread {
   id: string;
@@ -57,6 +62,9 @@ export function HelpWidget() {
   const [text, setText] = useState("");
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [labelWidth, setLabelWidth] = useState(56);
+  const labelRef = useRef<HTMLSpanElement>(null);
 
   const hidden = status !== "authenticated" || HIDDEN_PREFIXES.some((p) => pathname.startsWith(p));
 
@@ -82,6 +90,20 @@ export function HelpWidget() {
     window.addEventListener(OPEN_HELP_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_HELP_EVENT, onOpen);
   }, [load]);
+
+  // Szerokość napisu „Pomoc”/„Help” - pigułka rozszerza się dokładnie o tyle.
+  useEffect(() => {
+    if (labelRef.current) setLabelWidth(labelRef.current.offsetWidth);
+  }, [t.button, hidden]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
 
   if (hidden) return null;
 
@@ -125,10 +147,64 @@ export function HelpWidget() {
 
   const current = threads.find((th) => th.id === view);
 
+  const easing = "cubic-bezier(0.32, 0.72, 0, 1)";
+  const containerStyle: CSSProperties = {
+    width: open ? OPEN_WIDTH : hovered ? `${BUTTON_SIZE + labelWidth + 8}px` : `${BUTTON_SIZE}px`,
+    height: open ? OPEN_HEIGHT : `${BUTTON_SIZE}px`,
+    borderRadius: open ? 16 : BUTTON_SIZE / 2,
+    backgroundColor: open ? "#1F2129" : "#5865f2",
+    boxShadow: open ? "0 0 0 1px #2f3341, 0 24px 60px rgba(0,0,0,0.55)" : "0 8px 24px rgba(88,101,242,0.35)",
+    transition: `width ${MORPH_MS}ms ${easing}, height ${MORPH_MS}ms ${easing}, border-radius ${MORPH_MS}ms ${easing}, background-color 220ms ease, box-shadow ${MORPH_MS}ms ease`,
+  };
+
   return (
-    <div className="fixed bottom-5 right-5 z-[60] flex flex-col items-end gap-3">
-      {open ? (
-        <div className="flex max-h-[min(620px,calc(100dvh-110px))] w-[min(380px,calc(100vw-40px))] flex-col overflow-hidden rounded-xl border border-[#2f3341] bg-dark-800 shadow-2xl">
+    <div
+      className="fixed bottom-5 right-5 z-[60] overflow-hidden motion-reduce:!transition-none"
+      style={containerStyle}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
+      {/* Przycisk (stan zwinięty). Ikona stoi w miejscu, napis wysuwa się w lewo po najechaniu. */}
+      <button
+        type="button"
+        onClick={toggle}
+        onFocus={() => setHovered(true)}
+        onBlur={() => setHovered(false)}
+        aria-label={t.button}
+        aria-expanded={open}
+        className="absolute bottom-0 right-0 flex h-[52px] w-full flex-row-reverse items-center text-white"
+        style={{ opacity: open ? 0 : 1, pointerEvents: open ? "none" : "auto", transition: `opacity ${open ? 120 : 200}ms ease ${open ? 0 : 140}ms` }}
+        tabIndex={open ? -1 : 0}
+      >
+        <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center">
+          <MessageCircle className="h-6 w-6" strokeWidth={2} />
+        </span>
+        <span
+          ref={labelRef}
+          className="whitespace-nowrap pl-4 text-sm font-semibold"
+          style={{
+            opacity: hovered && !open ? 1 : 0,
+            transform: hovered && !open ? "translateX(0)" : "translateX(8px)",
+            transition: `opacity 200ms ease ${hovered ? 80 : 0}ms, transform ${MORPH_MS}ms ${easing}`,
+          }}
+        >
+          {t.button}
+        </span>
+        {unread && !open ? <span className="absolute right-1 top-1 h-3 w-3 rounded-full border-2 border-[#5865f2] bg-red-500" /> : null}
+      </button>
+
+      {/* Okienko (stan rozwinięty) - zakotwiczone w prawym dolnym rogu, więc „wyrasta” z przycisku. */}
+      <div
+        inert={!open}
+        className="absolute bottom-0 right-0 flex flex-col"
+        style={{
+          width: OPEN_WIDTH,
+          height: OPEN_HEIGHT,
+          opacity: open ? 1 : 0,
+          transform: open ? "translateY(0)" : "translateY(6px)",
+          transition: `opacity ${open ? 220 : 120}ms ease ${open ? 160 : 0}ms, transform ${MORPH_MS}ms ${easing}`,
+        }}
+      >
           <div className="flex items-start gap-2 border-b border-[#23252f] p-4">
             {view !== "new" && view !== "list" ? (
               <button type="button" onClick={() => setView("list")} className="rounded p-1 text-[#8d94a8] hover:text-white" aria-label={t.back}>
@@ -221,18 +297,7 @@ export function HelpWidget() {
               </Button>
             </div>
           ) : null}
-        </div>
-      ) : null}
-
-      <button
-        type="button"
-        onClick={toggle}
-        className="relative flex items-center gap-2 rounded-full bg-[#5865f2] px-4 py-2.5 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-[1.03]"
-      >
-        <LifeBuoy className="h-4 w-4" />
-        {t.button}
-        {unread && !open ? <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-dark-800 bg-red-500" /> : null}
-      </button>
+      </div>
     </div>
   );
 }
