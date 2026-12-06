@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { useMessages } from "@/i18n/LanguageProvider";
 import { commandsMessages } from "@/i18n/messages/commands";
 import { commonMessages } from "@/i18n/messages/common";
+import { OWNER_GUILD_IDS } from "@/lib/owner";
 
 function DeezySwitch({ className, ...props }: React.ComponentProps<typeof Switch>) {
   return (
@@ -32,6 +33,8 @@ type CommandName = keyof (typeof commandsMessages)["pl"]["descriptions"];
 interface UtilityCommand {
   name: CommandName;
   category: "fun" | "misc" | "admin";
+  /** Komenda istnieje tylko na serwerach właściciela (restrictedGuildIds w bocie). */
+  ownerGuildsOnly?: boolean;
 }
 
 interface CommandsConfig {
@@ -79,6 +82,7 @@ const UTILITY_COMMANDS: UtilityCommand[] = [
   { name: "faceit", category: "misc" },
   { name: "serverinfo", category: "misc" },
   { name: "fortune", category: "misc" },
+  { name: "advent-calendar", category: "misc", ownerGuildsOnly: true },
   { name: "roll", category: "misc" },
   // admin/ (tylko te 3 — reszta admin/ ma własne gate'y)
   { name: "say", category: "admin" },
@@ -91,6 +95,7 @@ const sortedDisabled = (arr: string[]) => [...arr].sort().join(",");
 export default function NarzedziaPage() {
   const params = useParams();
   const guildId = params.guildId as string;
+  const COMMANDS = UTILITY_COMMANDS.filter((c) => !c.ownerGuildsOnly || OWNER_GUILD_IDS.includes(guildId));
   const { registerDirtyController } = useDirtyState();
   const t = useMessages(commandsMessages);
   const m = useMessages(commonMessages).module;
@@ -173,7 +178,7 @@ export default function NarzedziaPage() {
   };
 
   const toggleCategory = (category: UtilityCommand["category"]) => {
-    const names: string[] = UTILITY_COMMANDS.filter((c) => c.category === category).map((c) => c.name);
+    const names: string[] = COMMANDS.filter((c) => c.category === category).map((c) => c.name);
     const allOn = names.every((n) => !disabledCommands.includes(n));
     setDisabledCommands((prev) => {
       const withoutCategory = prev.filter((n) => !names.includes(n));
@@ -207,18 +212,18 @@ export default function NarzedziaPage() {
   const matches = (cmd: UtilityCommand) =>
     !q || `${cmd.name} ${t.descriptions[cmd.name]}`.toLowerCase().includes(q);
 
-  const onCount = UTILITY_COMMANDS.filter((c) => !disabledCommands.includes(c.name)).length;
-  const totalCount = UTILITY_COMMANDS.length;
-  const shownTotal = UTILITY_COMMANDS.filter(matches).length;
+  const onCount = COMMANDS.filter((c) => !disabledCommands.includes(c.name)).length;
+  const totalCount = COMMANDS.length;
+  const shownTotal = COMMANDS.filter(matches).length;
 
   const groups = (["fun", "misc", "admin"] as const)
     .map((category) => ({
       category,
-      rows: UTILITY_COMMANDS.filter((c) => c.category === category && matches(c)),
+      rows: COMMANDS.filter((c) => c.category === category && matches(c)),
     }))
     .filter((g) => g.rows.length > 0);
 
-  const categoryCount = new Set(UTILITY_COMMANDS.map((c) => c.category)).size;
+  const categoryCount = new Set(COMMANDS.map((c) => c.category)).size;
 
   return (
     <div className="min-h-full">
@@ -286,7 +291,7 @@ export default function NarzedziaPage() {
 
         <div className="overflow-hidden rounded-[10px] bg-[#1F2129]">
           {groups.map(({ category, rows }) => {
-            const names = UTILITY_COMMANDS.filter((c) => c.category === category).map((c) => c.name);
+            const names = COMMANDS.filter((c) => c.category === category).map((c) => c.name);
             const onN = names.filter((n) => !disabledCommands.includes(n)).length;
             const allOn = onN === names.length;
             return (
