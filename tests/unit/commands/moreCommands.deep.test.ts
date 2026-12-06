@@ -367,6 +367,31 @@ describe('kalendarzAdwentowy command (deep)', () => {
     jest.restoreAllMocks();
   });
 
+  it('ignores a window with the same day opened last year', async () => {
+    const realDate = Date;
+    const mockDate = new realDate('2026-12-06T12:00:00+01:00');
+    jest.spyOn(global, 'Date').mockImplementation((...args: any[]) => {
+      if (args.length === 0) return mockDate;
+      return new (realDate as any)(...args);
+    });
+    (Date as any).now = realDate.now;
+    jest.spyOn(Math, 'random').mockReturnValue(0.1);
+
+    const calendar = {
+      openedDays: [{ day: 6, xp: 250, openedAt: new realDate('2025-12-06T10:00:00+01:00') }],
+      totalXP: 250,
+      save: jest.fn().mockResolvedValue(undefined),
+    };
+    mockAdventFind.mockResolvedValue(calendar);
+
+    const interaction = makeInteraction();
+    await adventCmd.run({ interaction, client: {} });
+    expect(calendar.openedDays).toHaveLength(2);
+    expect(calendar.save).toHaveBeenCalled();
+
+    jest.restoreAllMocks();
+  });
+
   it('opens new calendar day with reward', async () => {
     const realDate = Date;
     const mockDate = new Date('2025-12-10T12:00:00+01:00');

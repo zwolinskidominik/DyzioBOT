@@ -42,6 +42,11 @@ function getPolishTime(): Date {
   return polishTime;
 }
 
+/** Rok w czasie polskim (ten sam przelicznik co getPolishTime). */
+export function polishYear(date: Date): number {
+  return new Date(date.getTime() + date.getTimezoneOffset() * 60000 + 3600000).getFullYear();
+}
+
 function getTodayDay(): number {
   const polishTime = getPolishTime();
   const month = polishTime.getMonth();
@@ -118,7 +123,12 @@ export async function run({ interaction }: ICommandOptions): Promise<void> {
       });
     }
 
-    const alreadyOpened = calendar.openedDays.find(d => d.day === today);
+    // Okienka z poprzednich lat się nie liczą - dokument jest jeden na osobę i serwer, więc
+    // bez porównania roku zeszłoroczne „dzień 6” blokowało tegoroczny.
+    const currentYear = getPolishTime().getFullYear();
+    const alreadyOpened = calendar.openedDays.find(
+      (d) => d.day === today && polishYear(new Date(d.openedAt)) === currentYear
+    );
 
     if (alreadyOpened) {
       const timeUntil = getTimeUntilMidnight();
