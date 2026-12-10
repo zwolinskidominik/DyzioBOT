@@ -21,7 +21,7 @@ import logger from '../utils/logger';
 import { commonMessages } from '../i18n/messages/common';
 import { getGuildLanguage } from '../i18n/guildLanguage';
 import { getControlState, isBlocked, recordCommandUsage } from '../services/botControlService';
-import { OWNER_IDS } from '../config/constants/owner';
+import { OWNER_GUILD_IDS, OWNER_IDS } from '../config/constants/owner';
 
 type CommandInteraction =
   | ChatInputCommandInteraction
@@ -172,6 +172,33 @@ export class CommandHandler {
       return;
     }
 
+    // Sprzątanie: komendy, których już nie ma w kodzie (stare nazwy po zmianie, usunięte,
+    // przeniesione z globalnych na serwerowe), znikają z Discorda. Bez tego np. stare
+    // /kalendarz-adwentowy wisiało na GameZone obok nowego /advent-calendar.
+    const globalNames = new Set(globalCommands.map((c) => c.name));
+    {
+      const existing = await this.client.application.commands.fetch();
+      for (const cmd of existing.values()) {
+        if (globalNames.has(cmd.name)) continue;
+        await this.client.application.commands.delete(cmd.id);
+        logger.info(`🧹 Usunięto nieużywaną komendę globalną "${cmd.name}".`);
+      }
+    }
+
+    // Serwery, na których bot kiedykolwiek rejestrował komendy serwerowe - także te, które dziś
+    // nie dostają żadnej (wtedy wszystkie ich komendy serwerowe są do usunięcia).
+    const scopedGuildIds = new Set<string>([...guildCommands.keys(), ...(this.config.devGuildIds ?? []), ...OWNER_GUILD_IDS]);
+    for (const guildId of scopedGuildIds) {
+      if (guildCommands.has(guildId)) continue;
+      const guild = await this.fetchGuildForCommands(guildId);
+      if (!guild) continue;
+      const existing = await guild.commands.fetch();
+      for (const cmd of existing.values()) {
+        await guild.commands.delete(cmd.id);
+        logger.info(`🧹 Usunięto nieużywaną komendę "${cmd.name}" na serwerze "${guild.name}".`);
+      }
+    }
+
     if (globalCommands.length) {
       const existing = await this.client.application.commands.fetch();
       for (const cmdData of globalCommands) {
@@ -193,6 +220,12 @@ export class CommandHandler {
       if (!guild) continue;
 
       const existing = await guild.commands.fetch();
+      const wanted = new Set(cmds.map((c) => c.name));
+      for (const cmd of existing.values()) {
+        if (wanted.has(cmd.name)) continue;
+        await guild.commands.delete(cmd.id);
+        logger.info(`🧹 Usunięto nieużywaną komendę "${cmd.name}" na serwerze "${guild.name}".`);
+      }
 
       for (const cmdData of cmds) {
         const found = existing.find((cmd) => cmd.name === cmdData.name);

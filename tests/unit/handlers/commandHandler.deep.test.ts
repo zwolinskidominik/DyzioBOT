@@ -15,7 +15,7 @@ jest.mock('../../../src/utils/logger', () => ({
 }));
 
 import { readdirSync, statSync } from 'fs';
-import { DiscordAPIError, RESTJSONErrorCodes } from 'discord.js';
+import { Collection, DiscordAPIError, RESTJSONErrorCodes } from 'discord.js';
 import mockedLogger from '../../../src/utils/logger';
 import { CommandHandler } from '../../../src/handlers/CommandHandler';
 
@@ -250,6 +250,54 @@ describe('CommandHandler', () => {
     await new Promise(r => setTimeout(r, 50));
     // Should set empty array since the only command is deleted
     expect(client.application.commands.set).toHaveBeenCalledWith([]);
+  });
+
+  it('removes commands that no longer exist in code, globally and on servers', async () => {
+    const commandFiles = {
+      'ping.ts': { data: { name: 'ping', toJSON: () => ({ name: 'ping', description: 'D' }) }, run: jest.fn() },
+      'advent.ts': {
+        data: { name: 'advent-calendar', toJSON: () => ({ name: 'advent-calendar', description: 'D' }) },
+        run: jest.fn(),
+        options: { restrictedGuildIds: ['g-owner'] },
+      },
+    };
+    mockFS(commandFiles);
+
+    const guildDelete = jest.fn().mockResolvedValue(undefined);
+    const guild = {
+      name: 'GameZone',
+      commands: {
+        fetch: jest.fn().mockResolvedValue(
+          new Collection([
+            ['1', { id: '1', name: 'kalendarz-adwentowy' }],
+            ['2', { id: '2', name: 'advent-calendar', description: 'D', options: [] }],
+          ])
+        ),
+        create: jest.fn().mockResolvedValue(undefined),
+        edit: jest.fn().mockResolvedValue(undefined),
+        delete: guildDelete,
+      },
+    };
+    const globalDelete = jest.fn().mockResolvedValue(undefined);
+    const client = createMockClient({
+      application: {
+        commands: {
+          set: jest.fn(),
+          fetch: jest.fn().mockResolvedValue(new Collection([['9', { id: '9', name: 'wisielec' }]])),
+          create: jest.fn().mockResolvedValue(undefined),
+          edit: jest.fn().mockResolvedValue(undefined),
+          delete: globalDelete,
+        },
+      },
+      guilds: { fetch: jest.fn((id: string) => (id === 'g-owner' ? Promise.resolve(guild) : Promise.reject(new Error('Unknown Guild')))) },
+    });
+    const handler = new CommandHandler(client as any);
+    await client.emit('clientReady');
+    await handler.ready;
+
+    expect(globalDelete).toHaveBeenCalledWith('9');
+    expect(guildDelete).toHaveBeenCalledWith('1');
+    expect(guildDelete).not.toHaveBeenCalledWith('2');
   });
 
   it('executeCommand runs command.run', async () => {
