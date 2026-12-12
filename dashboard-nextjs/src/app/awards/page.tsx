@@ -49,15 +49,15 @@ function Hero() {
         // eslint-disable-next-line @next/next/no-img-element
         <img ref={imgRef} src="/awards/banner.png" alt="GameZone Awards 2026" className="block w-full" onError={() => setImgOk(false)} />
       ) : (
-        <div className="flex aspect-[16/9] flex-col items-start justify-center px-8 sm:px-14" style={{ background: "linear-gradient(135deg,#0a1230,#111a44)" }}>
-          <p className="text-4xl font-black text-white sm:text-6xl">GameZone</p>
+        <div className="flex aspect-[16/9] flex-col items-start justify-center overflow-visible px-8 sm:px-16 lg:px-24" style={{ background: "linear-gradient(135deg,#0a1230,#111a44)" }}>
+          <p className="text-4xl font-black text-white sm:text-6xl lg:text-7xl">GameZone</p>
           <p
-            className="text-6xl font-black italic tracking-tight sm:text-8xl"
+            className="pr-[0.18em] text-6xl font-black italic leading-[1.05] tracking-tight sm:text-8xl lg:text-9xl"
             style={{ background: `linear-gradient(180deg,#fff 0%,#c7d2fe 45%,${RED} 100%)`, WebkitBackgroundClip: "text", color: "transparent" }}
           >
             AWARDS
           </p>
-          <p className="mt-2 text-3xl font-bold tracking-[0.6em] text-white sm:text-4xl">2026</p>
+          <p className="mt-2 text-3xl font-bold tracking-[0.6em] text-white sm:text-4xl lg:text-5xl">2026</p>
         </div>
       )}
     </header>
@@ -147,7 +147,7 @@ export default function AwardsPage() {
   return (
     <div className="relative min-h-dvh text-white">
       <Backdrop />
-      <div className="mx-auto w-full max-w-3xl space-y-6 px-4 pb-40 pt-6 sm:pt-10">
+      <div className="mx-auto w-full max-w-6xl space-y-6 px-4 pb-40 pt-6 sm:pt-10">
         <Hero />
 
         {phase === "loading" || status !== "authenticated" ? (
@@ -206,6 +206,7 @@ export default function AwardsPage() {
               />
             </Glass>
 
+            <div className="grid gap-6 lg:grid-cols-2">
             {AWARDS_CATEGORIES.map((c, i) => {
               const done = Boolean(answers[c.id]?.trim());
               return (
@@ -239,6 +240,7 @@ export default function AwardsPage() {
                 </Glass>
               );
             })}
+            </div>
 
             <Glass>
               <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: RED }}>
@@ -246,7 +248,7 @@ export default function AwardsPage() {
               </p>
               <h2 className="text-lg font-extrabold uppercase tracking-wide">💬 Cytaty roku</h2>
               <p className="mt-0.5 text-sm text-[#b6c2e2]">Słowa, które przeszły do historii serwera (możesz wybrać kilka). Zaczerpnięte z kanału „cytaty”.</p>
-              <div className="mt-4 grid gap-2">
+              <div className="mt-4 grid gap-2 lg:grid-cols-2">
                 {AWARDS_QUOTES.map((q, i) => {
                   const on = quotes.includes(i);
                   return (
@@ -280,7 +282,7 @@ export default function AwardsPage() {
       {phase === "ready" && open ? (
         <div className="fixed inset-x-0 bottom-0 z-40 px-4 pb-5">
           <div
-            className="mx-auto flex max-w-3xl items-center gap-4 rounded-2xl px-5 py-3 backdrop-blur-xl"
+            className="mx-auto flex max-w-6xl items-center gap-4 rounded-2xl px-5 py-3 backdrop-blur-xl"
             style={{ background: "rgba(10,17,48,0.85)", boxShadow: "0 0 0 1px rgba(255,255,255,0.1), 0 20px 50px rgba(0,0,0,0.5)" }}
           >
             <div className="min-w-0 flex-1">
