@@ -19,6 +19,7 @@ const ALLOWED_FILES = new Set([
   "app/api/guild/[guildId]/stream-config/route.ts", // domyślny szablon powiadomienia
   "app/api/guild/[guildId]/tickets/config/route.ts", // domyślny panel ticketów
   "lib/greetingChannelVars.ts",
+  "lib/awards.ts", // GameZone Awards - polskie wydarzenie GameZone
   "lib/hqDiscord.ts", // wiadomości bota z Deezy HQ (DM, #staff-chat)
   "lib/legal.ts", // dane administratora
   "lib/monthlyStats.ts", // grafika rankingu bota

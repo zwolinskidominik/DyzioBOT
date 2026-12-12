@@ -19,7 +19,7 @@ const CATEGORIES: Category[] = ["bug", "suggestion", "question", "abuse", "priva
 const MIN_LENGTH = 10;
 const MAX_LENGTH = 2000;
 /** Strony bez widżetu: logowanie, dokumenty prawne i sam Deezy HQ. */
-const HIDDEN_PREFIXES = ["/login", "/privacy", "/terms", "/admin", "/gz"];
+const HIDDEN_PREFIXES = ["/login", "/privacy", "/terms", "/admin", "/gz", "/awards"];
 /** Animacja: okrągły przycisk → pigułka z napisem (hover) → okienko (klik), jeden element zmieniający kształt. */
 const BUTTON_SIZE = 52;
 const MORPH_MS = 380;

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, ChevronRight, HeartPulse, Inbox, LayoutDashboard, Megaphone, Server, Wrench } from "lucide-react";
+import { ArrowLeft, ChevronRight, HeartPulse, Inbox, LayoutDashboard, Megaphone, Server, Trophy, Wrench } from "lucide-react";
 import { fetchWithAuth } from "@/lib/fetchWithAuth";
 import { NOTIFICATIONS_CHANGED_EVENT } from "@/lib/notificationEvents";
 import { useMessages } from "@/i18n/LanguageProvider";
@@ -32,6 +32,7 @@ const GROUPS: NavGroup[] = [
     items: [
       { href: "/admin/inbox", key: "inbox", icon: Inbox },
       { href: "/admin/announcements", key: "announcements", icon: Megaphone },
+      { href: "/admin/awards", key: "awards", icon: Trophy },
     ],
   },
   {

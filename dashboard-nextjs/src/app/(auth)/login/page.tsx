@@ -10,7 +10,14 @@ import { guildsMessages } from "@/i18n/messages/guilds";
 export default function LoginPage() {
   const t = useMessages(guildsMessages);
   const handleLogin = () => {
-    signIn("discord", { callbackUrl: "/guilds" });
+    // Powrót na stronę, z której przekierowało logowanie (np. /awards) - tylko ścieżki tej witryny.
+    const requested = new URLSearchParams(window.location.search).get("callbackUrl") ?? "";
+    let target = "/guilds";
+    try {
+      const url = new URL(requested, window.location.origin);
+      if (url.origin === window.location.origin && url.pathname !== "/login") target = url.pathname + url.search;
+    } catch {}
+    signIn("discord", { callbackUrl: target });
   };
 
   return (
