@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { signIn, useSession } from "next-auth/react";
 import { toast } from "sonner";
 import { Check, Loader2, Lock, Send, Trophy } from "lucide-react";
@@ -37,11 +37,17 @@ function Backdrop() {
 /** Baner z grafiki (public/awards/banner.png); bez pliku - napis w tym samym stylu. */
 function Hero() {
   const [imgOk, setImgOk] = useState(true);
+  const imgRef = useRef<HTMLImageElement>(null);
+  // Błąd ładowania mógł nastąpić przed podpięciem onError (hydracja) - sprawdź stan obrazka.
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth === 0) setImgOk(false);
+  }, []);
   return (
     <header className="relative overflow-hidden rounded-3xl" style={{ boxShadow: `0 0 0 1px rgba(255,255,255,0.08), 0 30px 80px rgba(59,130,246,0.25)` }}>
       {imgOk ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src="/awards/banner.png" alt="GameZone Awards 2026" className="block w-full" onError={() => setImgOk(false)} />
+        <img ref={imgRef} src="/awards/banner.png" alt="GameZone Awards 2026" className="block w-full" onError={() => setImgOk(false)} />
       ) : (
         <div className="flex aspect-[16/9] flex-col items-start justify-center px-8 sm:px-14" style={{ background: "linear-gradient(135deg,#0a1230,#111a44)" }}>
           <p className="text-4xl font-black text-white sm:text-6xl">GameZone</p>
