@@ -25,21 +25,25 @@ const voteSchema = z.object({
   quotes: z.array(z.number().int().min(0).max(AWARDS_QUOTES.length - 1)).max(AWARDS_QUOTES.length),
 });
 
-async function guard() {
+type Guard =
+  | { ok: false; response: NextResponse }
+  | { ok: true; userId: string; member: { nick: string }; username: string };
+
+async function guard(): Promise<Guard> {
   const session = await getServerSession(authOptions);
   const userId = session?.user?.id;
-  if (!userId) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) } as const;
+  if (!userId) return { ok: false, response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   const member = await getGameZoneMember(userId);
-  if (member === "error") return { error: NextResponse.json({ error: "discord_unavailable" }, { status: 503 }) } as const;
-  if (!member) return { error: NextResponse.json({ error: "not_member" }, { status: 403 }) } as const;
-  return { userId, member, username: session?.user?.name ?? "" } as const;
+  if (member === "error") return { ok: false, response: NextResponse.json({ error: "discord_unavailable" }, { status: 503 }) };
+  if (!member) return { ok: false, response: NextResponse.json({ error: "not_member" }, { status: 403 }) };
+  return { ok: true, userId, member, username: session?.user?.name ?? "" };
 }
 
 /** Stan głosowania + mój głos. Dostęp tylko dla członków GameZone (sprawdzane tokenem bota). */
 export async function GET() {
   try {
     const g = await guard();
-    if ("error" in g) return g.error;
+    if (!g.ok) return g.response;
     await dbConnect();
     const vote = await AwardsVote.findOne({ edition: AWARDS_EDITION, userId: g.userId }).lean<AwardsVoteDoc>();
     return NextResponse.json({
@@ -58,7 +62,7 @@ export async function GET() {
 export async function PUT(request: Request) {
   try {
     const g = await guard();
-    if ("error" in g) return g.error;
+    if (!g.ok) return g.response;
     if (!awardsOpen()) return NextResponse.json({ error: "closed" }, { status: 403 });
     const parsed = await parseJsonBody(request, voteSchema);
     if (!parsed.ok) return parsed.response;
