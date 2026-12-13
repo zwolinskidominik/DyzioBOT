@@ -317,7 +317,7 @@ export default function AwardsPage() {
             {AWARDS_CATEGORIES.map((c, i) => {
               const done = Boolean(answers[c.id]?.trim());
               return (
-                <Glass key={c.id} className="group transition-transform duration-300 hover:-translate-y-0.5">
+                <Glass key={c.id} className="group relative transition-transform duration-300 hover:-translate-y-0.5 focus-within:z-20">
                   <div className="flex items-start gap-4">
                     <div
                       className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-2xl"
