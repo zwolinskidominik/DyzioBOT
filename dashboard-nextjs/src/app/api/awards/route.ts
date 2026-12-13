@@ -20,7 +20,6 @@ export const dynamic = "force-dynamic";
 const CATEGORY_IDS = AWARDS_CATEGORIES.map((c) => c.id) as [string, ...string[]];
 
 const voteSchema = z.object({
-  nick: z.string().trim().min(1).max(60),
   answers: z.partialRecord(z.enum(CATEGORY_IDS), z.string().trim().max(AWARDS_ANSWER_MAX)),
   quotes: z.array(z.number().int().min(0).max(AWARDS_QUOTES.length - 1)).max(AWARDS_QUOTES.length),
 });
@@ -76,7 +75,7 @@ export async function PUT(request: Request) {
       { edition: AWARDS_EDITION, userId: g.userId },
       {
         $set: {
-          nick: parsed.data.nick,
+          nick: g.member.nick || g.username,
           username: g.username.slice(0, 100),
           answers,
           quotes: [...new Set(parsed.data.quotes)].sort((a, b) => a - b),

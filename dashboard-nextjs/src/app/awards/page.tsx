@@ -100,11 +100,120 @@ function Glass({ children, className }: { children: React.ReactNode; className?:
   );
 }
 
+
+interface MemberHit {
+  id: string;
+  name: string;
+  username: string;
+  avatar: string | null;
+}
+
+/**
+ * Pole odpowiedzi. W kategoriach o osobach podpowiada członków GameZone (wyszukiwanie po nicku).
+ * Duo: podpowiedź dotyczy fragmentu po ostatnim „&” albo przecinku.
+ */
+function AnswerInput({ value, onChange, disabled, people, multi }: { value: string; onChange: (v: string) => void; disabled: boolean; people: boolean; multi: boolean }) {
+  const [hits, setHits] = useState<MemberHit[]>([]);
+  const [focus, setFocus] = useState(false);
+  const [active, setActive] = useState(0);
+  const sep = multi ? Math.max(value.lastIndexOf("&"), value.lastIndexOf(",")) : -1;
+  const term = (sep >= 0 ? value.slice(sep + 1) : value).trim();
+
+  useEffect(() => {
+    if (!people || !focus || term.length < 1) {
+      setHits([]);
+      return;
+    }
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(() => {
+      fetchWithAuth(`/api/awards/members?q=${encodeURIComponent(term)}`, { signal: ctrl.signal })
+        .then((r) => (r.ok ? (r.json() as Promise<{ members: MemberHit[] }>) : { members: [] }))
+        .then((j) => {
+          setHits(j.members);
+          setActive(0);
+        })
+        .catch(() => undefined);
+    }, 220);
+    return () => {
+      ctrl.abort();
+      window.clearTimeout(timer);
+    };
+  }, [term, focus, people]);
+
+  const pick = (m: MemberHit) => {
+    const prefix = sep >= 0 ? `${value.slice(0, sep + 1).trimEnd()} ` : "";
+    onChange(`${prefix}${m.name}`.slice(0, AWARDS_ANSWER_MAX));
+    setHits([]);
+  };
+
+  const showList = focus && hits.length > 0;
+  return (
+    <div className="relative">
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={() => setFocus(true)}
+        onBlur={() => window.setTimeout(() => setFocus(false), 150)}
+        onKeyDown={(e) => {
+          if (!showList) return;
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setActive((a) => (a + 1) % hits.length);
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            setActive((a) => (a - 1 + hits.length) % hits.length);
+          } else if (e.key === "Enter" || e.key === "Tab") {
+            const hit = hits[active];
+            if (hit) {
+              e.preventDefault();
+              pick(hit);
+            }
+          } else if (e.key === "Escape") setHits([]);
+        }}
+        maxLength={AWARDS_ANSWER_MAX}
+        disabled={disabled}
+        autoComplete="off"
+        placeholder={people ? (multi ? "Wpisz nick, potem „&” i drugi nick…" : "Zacznij wpisywać nick…") : "Twój typ…"}
+        className="h-11 w-full rounded-xl bg-[#0a1130] px-4 pr-10 text-white outline-none ring-1 ring-white/10 transition placeholder:text-[#5f6d96] focus:ring-2 focus:ring-[#3b82f6]"
+      />
+      {showList ? (
+        <ul
+          className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-xl py-1 backdrop-blur-xl"
+          style={{ background: "rgba(10,17,48,0.97)", boxShadow: "0 0 0 1px rgba(255,255,255,0.1), 0 18px 40px rgba(0,0,0,0.55)" }}
+        >
+          {hits.map((m, i) => (
+            <li key={m.id}>
+              <button
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  pick(m);
+                }}
+                onMouseEnter={() => setActive(i)}
+                className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm transition-colors"
+                style={{ background: i === active ? "rgba(59,130,246,0.18)" : "transparent" }}
+              >
+                {m.avatar ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={m.avatar} alt="" className="h-7 w-7 rounded-full" />
+                ) : (
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1e2a5a] text-xs font-bold">{m.name.charAt(0).toUpperCase()}</span>
+                )}
+                <span className="min-w-0 flex-1 truncate font-medium text-white">{m.name}</span>
+                <span className="truncate text-xs text-[#7d8bb5]">@{m.username}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 export default function AwardsPage() {
-  const { status } = useSession();
+  const { data: session, status } = useSession();
   const [phase, setPhase] = useState<Phase>("loading");
   const [state, setState] = useState<AwardsState | null>(null);
-  const [nick, setNick] = useState("");
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [quotes, setQuotes] = useState<number[]>([]);
   const [saving, setSaving] = useState(false);
@@ -118,7 +227,6 @@ export default function AwardsPage() {
         if (!res.ok) return setPhase("error");
         const json = (await res.json()) as AwardsState;
         setState(json);
-        setNick(json.vote?.nick ?? json.suggestedNick);
         setAnswers(json.vote?.answers ?? {});
         setQuotes(json.vote?.quotes ?? []);
         setPhase("ready");
@@ -131,17 +239,16 @@ export default function AwardsPage() {
   const open = state?.open ?? false;
 
   const save = async () => {
-    if (!nick.trim()) return void toast.error("Wpisz swój nick.");
     setSaving(true);
     const res = await fetchWithAuth("/api/awards", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ nick, answers, quotes }),
+      body: JSON.stringify({ answers, quotes }),
     }).catch(() => null);
     setSaving(false);
     if (!res?.ok) return void toast.error(res?.status === 403 ? "Głosowanie jest już zamknięte." : "Nie udało się zapisać. Spróbuj ponownie.");
     toast.success(state?.vote ? "Głos zaktualizowany! 🏆" : "Głos oddany! Dzięki 🏆");
-    setState((s) => (s ? { ...s, vote: { nick, answers, quotes, updatedAt: new Date().toISOString() } } : s));
+    setState((s) => (s ? { ...s, vote: { nick: s.suggestedNick, answers, quotes, updatedAt: new Date().toISOString() } } : s));
   };
 
   return (
@@ -183,7 +290,7 @@ export default function AwardsPage() {
                 </p>
                 <ul className="space-y-1.5">
                   <li>🗳️ <b>Głosujemy raz</b> - jeden głos na osobę (możesz go poprawiać do końca głosowania).</li>
-                  <li>🏷️ <b>Używamy nicków z Discorda</b> - wpisz aktualny nick lub pseudonim, po którym Cię rozpoznamy.</li>
+                  <li>🏷️ <b>Podpowiadamy nicki z serwera</b> - zacznij pisać, a lista członków GameZone sama się pojawi.</li>
                   <li>⏭️ <b>Nie musisz wypełniać wszystkiego</b> - jeśli nie masz swojego typu, pomiń kategorię.</li>
                 </ul>
                 <p className="rounded-xl px-4 py-3 text-[#e7ecfb]" style={{ background: "rgba(59,130,246,0.12)", boxShadow: "inset 0 0 0 1px rgba(59,130,246,0.3)" }}>
@@ -193,17 +300,17 @@ export default function AwardsPage() {
             </Glass>
 
             <Glass>
-              <label className="text-xs font-semibold uppercase tracking-widest text-[#93a4cf]" htmlFor="nick">
-                Twój nick na serwerze *
-              </label>
-              <input
-                id="nick"
-                value={nick}
-                onChange={(e) => setNick(e.target.value)}
-                maxLength={60}
-                disabled={!open}
-                className="mt-2 h-12 w-full rounded-xl bg-[#0a1130] px-4 text-white outline-none ring-1 ring-white/10 transition focus:ring-2 focus:ring-[#3b82f6]"
-              />
+              <div className="flex items-center gap-4">
+                {session?.user?.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={session.user.image} alt="" className="h-12 w-12 rounded-full ring-2 ring-[#3b82f6]/60" />
+                ) : null}
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-[#93a4cf]">Głosujesz jako</p>
+                  <p className="truncate text-lg font-bold">{state?.suggestedNick || session?.user?.name}</p>
+                  <p className="text-xs text-[#93a4cf]">Nick bierzemy z Discorda. Twoje typy widzi tylko administracja przy liczeniu głosów.</p>
+                </div>
+              </div>
             </Glass>
 
             <div className="grid gap-6 lg:grid-cols-2">
@@ -225,13 +332,12 @@ export default function AwardsPage() {
                       <h2 className="text-lg font-extrabold uppercase tracking-wide">{c.title}</h2>
                       <p className="mt-0.5 text-sm text-[#b6c2e2]">{c.description}</p>
                       <div className="relative mt-3">
-                        <input
+                        <AnswerInput
                           value={answers[c.id] ?? ""}
-                          onChange={(e) => setAnswers((a) => ({ ...a, [c.id]: e.target.value }))}
-                          maxLength={AWARDS_ANSWER_MAX}
+                          onChange={(v) => setAnswers((a) => ({ ...a, [c.id]: v }))}
                           disabled={!open}
-                          placeholder="Twój typ…"
-                          className="h-11 w-full rounded-xl bg-[#0a1130] px-4 pr-10 text-white outline-none ring-1 ring-white/10 transition placeholder:text-[#5f6d96] focus:ring-2 focus:ring-[#3b82f6]"
+                          people={Boolean(c.people)}
+                          multi={c.id === "duo"}
                         />
                         {done ? <Check className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4ade80]" /> : null}
                       </div>

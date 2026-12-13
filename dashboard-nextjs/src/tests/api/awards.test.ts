@@ -36,23 +36,24 @@ describe("GameZone Awards API", () => {
     vi.mocked(getServerSession).mockResolvedValue(testSession("555555555555555555"));
     member.value = null;
     expect((await GET()).status).toBe(403);
-    expect((await put({ nick: "x", answers: {}, quotes: [] })).status).toBe(403);
+    expect((await put({ answers: {}, quotes: [] })).status).toBe(403);
     expect(AwardsVote.updateOne).not.toHaveBeenCalled();
   });
 
   it("saves one vote per user with userId from the session and drops empty answers", async () => {
-    const res = await put({ nick: "Tester", answers: { game: "CS2", mvp: "" }, quotes: [3, 1, 3] });
+    const res = await put({ answers: { game: "CS2", mvp: "" }, quotes: [3, 1, 3] });
     expect(res.status).toBe(200);
     const [filter, update] = AwardsVote.updateOne.mock.calls[0];
     expect(filter).toEqual({ edition: "2026", userId: "555555555555555555" });
     expect(update.$set.answers).toEqual({ game: "CS2" });
     expect(update.$set.quotes).toEqual([1, 3]);
+    expect(update.$set.nick).toBe("Tester");
   });
 
   it("rejects unknown categories, bad quotes and votes after the deadline", async () => {
-    expect((await put({ nick: "T", answers: { hacked: "x" }, quotes: [] })).status).toBe(400);
-    expect((await put({ nick: "T", answers: {}, quotes: [999] })).status).toBe(400);
+    expect((await put({ answers: { hacked: "x" }, quotes: [] })).status).toBe(400);
+    expect((await put({ answers: {}, quotes: [999] })).status).toBe(400);
     member.open = false;
-    expect((await put({ nick: "T", answers: {}, quotes: [] })).status).toBe(403);
+    expect((await put({ answers: {}, quotes: [] })).status).toBe(403);
   });
 });
