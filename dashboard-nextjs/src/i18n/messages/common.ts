@@ -5,6 +5,7 @@ export const commonMessages = defineMessages({
   pl: {
     nav: {
       myServers: "Moje serwery",
+      support: "Wesprzyj Deezy",
       login: "Zaloguj się",
       logout: "Wyloguj się",
       openMenu: "Otwórz menu",
@@ -161,6 +162,7 @@ export const commonMessages = defineMessages({
   en: {
     nav: {
       myServers: "My servers",
+      support: "Support Deezy",
       login: "Log in",
       logout: "Log out",
       openMenu: "Open menu",

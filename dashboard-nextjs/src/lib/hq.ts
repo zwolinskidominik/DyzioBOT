@@ -29,3 +29,6 @@ export function lastDays(days: number, now: Date = new Date()): string[] {
   for (let i = days - 1; i >= 0; i--) out.push(utcDay(new Date(now.getTime() - i * DAY_MS)));
   return out;
 }
+
+/** Strona Ko-fi Deezy (wsparcie projektu) - link w menu użytkownika, bez skryptów Ko-fi na stronie. */
+export const KOFI_URL = "https://ko-fi.com/R2K12BLE5Y";
