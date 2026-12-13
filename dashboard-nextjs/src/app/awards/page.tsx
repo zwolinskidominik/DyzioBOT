@@ -327,7 +327,7 @@ export default function AwardsPage() {
                       {c.emoji}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="inline-block rounded-md px-2 py-0.5 text-[11px] font-semibold tracking-wide text-[#a5b4fc]" style={{ background: "rgba(99,102,241,0.16)" }}>
+                      <p className="mb-1 inline-block rounded-md px-2.5 py-1 text-[13px] font-bold tracking-wide text-[#fda4af]" style={{ background: "rgba(244,63,94,0.16)", boxShadow: "inset 0 0 0 1px rgba(244,63,94,0.35)" }}>
                         Kategoria {i + 1}
                       </p>
                       <h2 className="text-lg font-extrabold uppercase tracking-wide">{c.title}</h2>
@@ -351,7 +351,7 @@ export default function AwardsPage() {
             </div>
 
             <Glass>
-              <p className="inline-block rounded-md px-2 py-0.5 text-[11px] font-semibold tracking-wide text-[#a5b4fc]" style={{ background: "rgba(99,102,241,0.16)" }}>
+              <p className="mb-1 inline-block rounded-md px-2.5 py-1 text-[13px] font-bold tracking-wide text-[#fda4af]" style={{ background: "rgba(244,63,94,0.16)", boxShadow: "inset 0 0 0 1px rgba(244,63,94,0.35)" }}>
                 Kategoria {AWARDS_CATEGORIES.length + 1}
               </p>
               <h2 className="text-lg font-extrabold uppercase tracking-wide">💬 Cytaty roku</h2>
