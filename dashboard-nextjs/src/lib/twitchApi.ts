@@ -113,3 +113,41 @@ export async function fetchTwitchUsers(logins: readonly string[]): Promise<Twitc
   }
   return body.data;
 }
+
+export interface TwitchGame {
+  id: string;
+  name: string;
+  boxArt: string | null;
+}
+
+const gameSearchCache = new Map<string, { at: number; games: TwitchGame[] }>();
+
+/** Wyszukiwanie gier po nazwie (Twitch Helix search/categories) - podpowiedzi „Gra roku” w GameZone Awards. */
+export async function searchTwitchGames(query: string): Promise<TwitchGame[]> {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const cached = gameSearchCache.get(q);
+  if (cached && Date.now() - cached.at < 10 * 60_000) return cached.games;
+
+  const { TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET } = process.env;
+  const useDashboardCredentials = Boolean(TWITCH_CLIENT_ID && TWITCH_CLIENT_SECRET);
+  const clientId = useDashboardCredentials ? TWITCH_CLIENT_ID : process.env.TWITCH_BOT_CLIENT_ID;
+  const clientSecret = useDashboardCredentials ? TWITCH_CLIENT_SECRET : process.env.TWITCH_BOT_CLIENT_SECRET;
+  if (!clientId || !clientSecret) throw new Error('Twitch credentials are missing');
+
+  const token = await getAppToken(clientId, clientSecret);
+  const res = await fetch(`${TWITCH_HELIX_URL}/search/categories?first=8&query=${encodeURIComponent(q)}`, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    headers: { 'Client-Id': clientId, Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error(`Twitch search error: ${res.status}`);
+  const json = (await res.json()) as { data?: { id: string; name: string; box_art_url?: string }[] };
+  const games = (json.data ?? []).map((g) => ({
+    id: g.id,
+    name: g.name,
+    boxArt: g.box_art_url ? g.box_art_url.replace('{width}', '52').replace('{height}', '72') : null,
+  }));
+  gameSearchCache.set(q, { at: Date.now(), games });
+  if (gameSearchCache.size > 500) gameSearchCache.clear();
+  return games;
+}

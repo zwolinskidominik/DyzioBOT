@@ -112,7 +112,8 @@ interface MemberHit {
  * Pole odpowiedzi. W kategoriach o osobach podpowiada członków GameZone (wyszukiwanie po nicku).
  * Duo: podpowiedź dotyczy fragmentu po ostatnim „&” albo przecinku.
  */
-function AnswerInput({ value, onChange, disabled, people, multi }: { value: string; onChange: (v: string) => void; disabled: boolean; people: boolean; multi: boolean }) {
+function AnswerInput({ value, onChange, disabled, people, multi, games }: { value: string; onChange: (v: string) => void; disabled: boolean; people: boolean; multi: boolean; games?: boolean }) {
+  const suggest = people || Boolean(games);
   const [hits, setHits] = useState<MemberHit[]>([]);
   const [focus, setFocus] = useState(false);
   const [active, setActive] = useState(0);
@@ -120,13 +121,13 @@ function AnswerInput({ value, onChange, disabled, people, multi }: { value: stri
   const term = (sep >= 0 ? value.slice(sep + 1) : value).trim();
 
   useEffect(() => {
-    if (!people || !focus || term.length < 1) {
+    if (!suggest || !focus || term.length < (games ? 2 : 1)) {
       setHits([]);
       return;
     }
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => {
-      fetchWithAuth(`/api/awards/members?q=${encodeURIComponent(term)}`, { signal: ctrl.signal })
+      fetchWithAuth(`/api/awards/members?q=${encodeURIComponent(term)}${games ? "&type=game" : ""}`, { signal: ctrl.signal })
         .then((r) => (r.ok ? (r.json() as Promise<{ members: MemberHit[] }>) : { members: [] }))
         .then((j) => {
           setHits(j.members);
@@ -138,7 +139,7 @@ function AnswerInput({ value, onChange, disabled, people, multi }: { value: stri
       ctrl.abort();
       window.clearTimeout(timer);
     };
-  }, [term, focus, people]);
+  }, [term, focus, suggest, games]);
 
   const pick = (m: MemberHit) => {
     const prefix = sep >= 0 ? `${value.slice(0, sep + 1).trimEnd()} ` : "";
@@ -173,7 +174,7 @@ function AnswerInput({ value, onChange, disabled, people, multi }: { value: stri
         maxLength={AWARDS_ANSWER_MAX}
         disabled={disabled}
         autoComplete="off"
-        placeholder={people ? (multi ? "Wpisz nick, potem „&” i drugi nick…" : "Zacznij wpisywać nick…") : "Twój typ…"}
+        placeholder={games ? "Zacznij wpisywać tytuł gry…" : people ? (multi ? "Wpisz nick, potem „&” i drugi nick…" : "Zacznij wpisywać nick…") : "Twój typ…"}
         className="h-11 w-full rounded-xl bg-[#0a1130] px-4 pr-10 text-white outline-none ring-1 ring-white/10 transition placeholder:text-[#5f6d96] focus:ring-2 focus:ring-[#3b82f6]"
       />
       {showList ? (
@@ -195,12 +196,12 @@ function AnswerInput({ value, onChange, disabled, people, multi }: { value: stri
               >
                 {m.avatar ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={m.avatar} alt="" className="h-7 w-7 rounded-full" />
+                  <img src={m.avatar} alt="" className={games ? "h-9 w-[26px] rounded object-cover" : "h-7 w-7 rounded-full"} />
                 ) : (
                   <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1e2a5a] text-xs font-bold">{m.name.charAt(0).toUpperCase()}</span>
                 )}
                 <span className="min-w-0 flex-1 truncate font-medium text-white">{m.name}</span>
-                <span className="truncate text-xs text-[#7d8bb5]">@{m.username}</span>
+                {m.username ? <span className="truncate text-xs text-[#7d8bb5]">@{m.username}</span> : null}
               </button>
             </li>
           ))}
@@ -338,6 +339,7 @@ export default function AwardsPage() {
                           disabled={!open}
                           people={Boolean(c.people)}
                           multi={c.id === "duo"}
+                          games={c.id === "game"}
                         />
                         {done ? <Check className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4ade80]" /> : null}
                       </div>
