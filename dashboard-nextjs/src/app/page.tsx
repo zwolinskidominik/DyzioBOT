@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { KOFI_URL } from "@/lib/hq";
 import Navbar from "@/components/Navbar";
 import { LEGAL } from "@/lib/legal";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Sparkles, Shield, Zap, Users, Gift, MessageSquare } from "lucide-react";
+import { ArrowRight, Sparkles, Shield, Zap, Users, Gift, MessageSquare, Coffee } from "lucide-react";
 import { useLang, useMessages } from "@/i18n/LanguageProvider";
 import { commonMessages } from "@/i18n/messages/common";
 import { landingMessages } from "@/i18n/messages/landing";
@@ -193,6 +194,16 @@ export default function HomePage() {
         {/* Footer */}
         <footer className="border-t border-bot-blue/20 py-8 backdrop-blur-sm">
           <div className="container mx-auto px-4 text-center text-muted-foreground">
+            <a
+              href={KOFI_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mb-2 inline-flex items-center gap-2 rounded-full border border-pink-400/30 bg-pink-400/10 px-4 py-2 text-sm font-semibold text-pink-200 transition hover:-translate-y-0.5 hover:border-pink-400/60 hover:bg-pink-400/20 hover:text-white"
+            >
+              <Coffee className="h-4 w-4" />
+              {footer.support}
+            </a>
+            <p className="mb-5 text-xs text-muted-foreground">{footer.supportHint}</p>
             <p>&copy; {new Date().getFullYear()} Deezy. {footer.rights}</p>
             <nav aria-label={footer.documents} className="mt-2 flex justify-center gap-4 text-sm">
               <Link href="/terms" className="hover:text-foreground">{footer.terms}</Link>

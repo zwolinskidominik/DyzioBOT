@@ -157,6 +157,8 @@ export const commonMessages = defineMessages({
       terms: "Regulamin",
       privacy: "Polityka prywatności",
       status: "Status",
+      support: "Wesprzyj Deezy na Ko-fi",
+      supportHint: "Deezy jest darmowy - kawa pomaga utrzymać serwery.",
     },
   },
   en: {
@@ -314,6 +316,8 @@ export const commonMessages = defineMessages({
       terms: "Terms of Service",
       privacy: "Privacy Policy",
       status: "Status",
+      support: "Support Deezy on Ko-fi",
+      supportHint: "Deezy is free - a coffee helps keep the servers running.",
     },
   },
 });
