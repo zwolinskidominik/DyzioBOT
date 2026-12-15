@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { useMessages } from "@/i18n/LanguageProvider";
 import { adminMessages } from "@/i18n/messages/admin";
@@ -17,7 +16,6 @@ interface Results {
 export default function AdminAwardsPage() {
   const t = useMessages(adminMessages);
   const { data, error, loading, reload } = useOwnerData<Results>("/api/owner/awards", t.loadError);
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   if (loading) return <LoadingBlock />;
   if (error || !data) return <LoadError message={error ?? t.loadError} t={t} onRetry={reload} />;
@@ -46,7 +44,7 @@ export default function AdminAwardsPage() {
                 <p className="text-sm text-[#8d94a8]">Brak głosów.</p>
               ) : (
                 <ul className="space-y-2">
-                  {(expanded[c.id] ? c.results : c.results.slice(0, 8)).map((r, i) => (
+                  {c.results.map((r, i) => (
                     <li key={r.label} className="text-sm">
                       <div className="flex justify-between gap-2">
                         <span className="truncate text-white/90">
@@ -62,15 +60,6 @@ export default function AdminAwardsPage() {
                   ))}
                 </ul>
               )}
-              {c.results.length > 8 ? (
-                <button
-                  type="button"
-                  onClick={() => setExpanded((e) => ({ ...e, [c.id]: !e[c.id] }))}
-                  className="mt-3 text-xs font-medium text-[#93c5fd] hover:underline"
-                >
-                  {expanded[c.id] ? "Pokaż mniej" : `Pokaż wszystkie (${c.results.length})`}
-                </button>
-              ) : null}
             </Panel>
           );
         })}
